@@ -1,0 +1,47 @@
+"""GitHub Action to run weekly review (Sunday 9am NZT)."""
+
+name: Weekly Workout Review
+
+on:
+  schedule:
+    # 9:00 AM Sunday NZT = Saturday 8:00 PM UTC (NZT is UTC+13)
+    - cron: '0 20 * * 6'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+      
+      - name: Run weekly review
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          python main.py plan > /tmp/weekly_plan.txt
+          cat /tmp/weekly_plan.txt
+      
+      - name: Create GitHub Issue with plan
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('/tmp/weekly_plan.txt', 'utf8');
+            
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `Weekly Workout Plan - ${new Date().toLocaleDateString()}`,
+              body: `\`\`\`\n${plan}\n\`\`\`\n\nAdd your workouts with \`python main.py log\``
+            });

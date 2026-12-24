@@ -1,0 +1,86 @@
+# Example configuration - copy to config.yaml and fill in your details
+
+athlete:
+  name: "Your Name"
+  age: 25
+  gender: "M"  # M or F
+  
+training:
+  # Days you can train
+  available_days:
+    - "Monday"
+    - "Tuesday"
+    - "Wednesday"
+    - "Thursday"
+    - "Friday"
+  
+  # Equipment you have access to
+  equipment:
+    - "dumbbells"
+    - "barbell"
+    - "cable_machine"
+    - "bench"
+    - "squat_rack"
+  
+  # Training split preference
+  split: "PPL"  # PPL (Push/Pull/Legs), UL (Upper/Lower), Full Body, etc
+  
+  # Goals (affects progression strategy)
+  goals:
+    - "strength"
+    - "hypertrophy"
+  
+  # Estimated 1RM (used for calculating working weights)
+  estimated_1rm:
+    bench_press: 100
+    squat: 150
+    deadlift: 160
+    overhead_press: 60
+
+# Data storage
+data:
+  # Use "sheets" for Google Sheets, "csv" for local CSV
+  source: "csv"
+  
+  # Google Sheets connection (if using sheets)
+  google_sheets:
+    sheet_id: ""  # Leave empty to skip
+    credentials_path: "data/credentials.json"
+  
+  # CSV local file
+  csv_path: "data/workout_log.csv"
+
+# LLM Configuration
+llm:
+  provider: "openai"
+  model: "gpt-4"
+  api_key_env: "OPENAI_API_KEY"  # Will read from environment variable
+  temperature: 0.7
+
+# GitHub Action settings (for weekly review automation)
+automation:
+  enabled: true
+  review_day: "Sunday"
+  review_time: "09:00"  # 9am NZT
+  notify_via: "github"  # github, email, or slack
+  github_issue: true  # Create issue with weekly plan?
+
+# Safety settings
+safety:
+  # Redirect to professional if certain keywords detected
+  medical_keywords:
+    - "pain"
+    - "injury"
+    - "physiotherapy"
+    - "doctor"
+  
+  nutrition_keywords:
+    - "diet"
+    - "macros"
+    - "supplement"
+  
+  # Deload week triggers
+  deload_on:
+    - sleep_hours_below: 6
+    - fatigue_score_above: 8
+    - consecutive_missed_days: 2

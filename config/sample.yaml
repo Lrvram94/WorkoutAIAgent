@@ -1,0 +1,64 @@
+# Sample configuration for testing
+
+athlete:
+  name: "Alex"
+  age: 28
+  gender: "M"
+  
+training:
+  available_days:
+    - "Monday"
+    - "Wednesday"
+    - "Friday"
+  
+  equipment:
+    - "dumbbells"
+    - "barbell"
+    - "cable_machine"
+    - "bench"
+  
+  split: "PPL"
+  
+  goals:
+    - "strength"
+    - "hypertrophy"
+  
+  estimated_1rm:
+    bench_press: 100
+    squat: 150
+    deadlift: 160
+    overhead_press: 60
+
+data:
+  source: "csv"
+  csv_path: "data/workout_log.csv"
+
+llm:
+  provider: "openai"
+  model: "gpt-4"
+  api_key_env: "OPENAI_API_KEY"
+  temperature: 0.7
+
+automation:
+  enabled: true
+  review_day: "Sunday"
+  review_time: "09:00"
+  notify_via: "github"
+  github_issue: true
+
+safety:
+  medical_keywords:
+    - "pain"
+    - "injury"
+    - "physiotherapy"
+    - "doctor"
+  
+  nutrition_keywords:
+    - "diet"
+    - "macros"
+    - "supplement"
+  
+  deload_on:
+    - sleep_hours_below: 6
+    - fatigue_score_above: 8
+    - consecutive_missed_days: 2
