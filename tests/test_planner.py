@@ -4,6 +4,10 @@ import pytest
 from datetime import datetime
 from agent.logger import WorkoutLogger, Workout
 from agent.planner import WorkoutPlanner
+from agent.config import load_config
+from main import ManualWorkout, cmd_log, cmd_plan
+from pydantic import ValidationError
+import json
 
 
 @pytest.fixture
@@ -85,6 +89,12 @@ def test_latest_weight(logger):
     assert latest == 105.0
 
 
+def test_latest_weight_for_same_day_uses_last_entry(logger):
+    logger.log_workout(Workout("2026-12-25", "Bench Press", 4, 8, 20.0))
+    logger.log_workout(Workout("2026-12-25", "Bench Press", 4, 8, 25.0))
+    assert logger.get_latest_weight("Bench Press") == 25.0
+
+
 def test_progression_detection(logger):
     """Test progression readiness detection."""
     # Log series with high RPE
@@ -161,6 +171,64 @@ def test_plan_formatting(logger, config):
     assert "📋 Week of" in plan_text
     assert "Day" in plan_text
     assert "×" in plan_text  # Sets×Reps notation
+
+
+def test_example_config_loads():
+    config = load_config("config/config.example.yaml")
+    assert isinstance(config.safety.deload_on, list)
+
+
+def test_week_dates_match_available_weekdays(logger, config):
+    days = WorkoutPlanner(logger, config).build_week(datetime(2026, 12, 25))
+    assert [(day.day_name, day.date) for day in days] == [
+        ("Monday", "2026-12-28"),
+        ("Wednesday", "2026-12-30"),
+        ("Friday", "2027-01-01"),
+    ]
+
+
+def test_plan_does_not_invent_weight_or_increase_it(logger, config):
+    for day in ("2026-12-20", "2026-12-21"):
+        logger.log_workout(Workout(day, "Bench Press", 4, 8, 100.0, rpe=9))
+    days = WorkoutPlanner(logger, config).build_week(datetime(2026, 12, 25))
+    assert days[0].exercises[0].weight_kg == 100
+    assert days[0].exercises[1].weight_kg is None
+
+
+def test_cli_plan_loads_config_and_uses_csv_path(tmp_path, monkeypatch, capsys):
+    config = load_config("config/config.example.yaml")
+    config.data.csv_path = str(tmp_path / "custom.csv")
+    monkeypatch.setattr("main.load_config", lambda: config)
+    cmd_plan(None)
+    assert "Draft only" in capsys.readouterr().out
+    assert (tmp_path / "custom.csv").exists()
+
+
+def test_manual_log_confirms_and_saves_validated_entry(tmp_path, monkeypatch):
+    config = load_config("config/config.example.yaml")
+    config.data.csv_path = str(tmp_path / "custom.csv")
+    monkeypatch.setattr("main.load_config", lambda: config)
+    entry = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
+             "reps": 8, "weight_kg": 25, "rpe": 7, "notes": "steady"}
+    replies = iter([json.dumps(entry), "n", json.dumps(entry), "y", "done"])
+    monkeypatch.setattr("builtins.input", lambda _: next(replies))
+    cmd_log(None)
+    history = WorkoutLogger(config.data.csv_path).get_history()
+    assert len(history) == 1
+    assert history[0].date == "2026-12-25"
+    assert history[0].weight_kg == 25
+
+
+@pytest.mark.parametrize("changes", [
+    {"sets": 0}, {"weight_kg": -1}, {"rpe": 11},
+    {"date": "not-a-date"}, {"exercise": 123}, {"reps": "8"},
+])
+def test_manual_log_rejects_bad_data(changes):
+    entry = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
+             "reps": 8, "weight_kg": 25, "rpe": 7, "notes": ""}
+    entry.update(changes)
+    with pytest.raises(ValidationError):
+        ManualWorkout.model_validate(entry)
 
 
 if __name__ == "__main__":

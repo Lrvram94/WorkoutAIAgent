@@ -1,7 +1,7 @@
 """Workout planning and progression logic."""
 
 from datetime import datetime, timedelta
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
 from agent.logger import WorkoutLogger
 
@@ -11,7 +11,7 @@ class PlannedExercise:
     name: str
     sets: int
     reps: int
-    weight_kg: float
+    weight_kg: Optional[float]
     notes: str = ""
 
 
@@ -66,6 +66,14 @@ class WorkoutPlanner:
         self.split = config.get("training", {}).get("split", "PPL")
         self.available_days = config.get("training", {}).get("available_days", [])
         self.goals = config.get("training", {}).get("goals", ["hypertrophy"])
+        if self.split not in self.SPLIT_TEMPLATES:
+            raise ValueError(f"Unknown training split: {self.split}")
+        weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        if not self.available_days or len(set(self.available_days)) != len(self.available_days):
+            raise ValueError("Choose at least one training day without duplicates.")
+        if any(day not in weekdays for day in self.available_days):
+            raise ValueError("Training days must be full weekday names, e.g. Monday.")
+        self.available_days = sorted(self.available_days, key=weekdays.index)
     
     def build_week(self, start_date: datetime = None) -> List[PlannedDay]:
         """Generate next week's workout plan."""
@@ -81,8 +89,9 @@ class WorkoutPlanner:
         planned_days = []
         focus_cycle = list(self.SPLIT_TEMPLATES.get(self.split, {}).keys())
         
-        for i, day_name in enumerate(self.available_days[:7]):
-            current_date = week_start + timedelta(days=i)
+        weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        for i, day_name in enumerate(self.available_days):
+            current_date = week_start + timedelta(days=weekdays.index(day_name))
             focus = focus_cycle[i % len(focus_cycle)]
             
             exercises = self._plan_day(focus)
@@ -103,24 +112,16 @@ class WorkoutPlanner:
         
         for exercise_name in base_exercises[:4]:  # Limit to 4 main exercises per day
             latest_weight = self.logger.get_latest_weight(exercise_name)
-            should_prog = self.logger.should_progress(exercise_name)
-            
-            # Progression rules based on goals
             if "strength" in self.goals:
                 sets, reps = 5, 5
-                weight_increase = 2.5 if should_prog else 0
-            else:  # hypertrophy
+            else:
                 sets, reps = 4, 8
-                weight_increase = 1.25 if should_prog else 0
-            
-            new_weight = (latest_weight or 20) + weight_increase
             
             exercise = PlannedExercise(
                 name=exercise_name,
                 sets=sets,
                 reps=reps,
-                weight_kg=round(new_weight, 1),
-                notes="↑ Progressed" if should_prog else ""
+                weight_kg=latest_weight,
             )
             exercises.append(exercise)
         
@@ -130,14 +131,14 @@ class WorkoutPlanner:
         """Format plan as readable text."""
         output = []
         output.append(f"📋 Week of {days[0].date} – {days[-1].date}\n")
+        output.append("Draft only: equipment and recovery are not checked; review exercises and loads with a qualified trainer.\n")
         
         for day in days:
             output.append(f"**{day.day_name}** ({day.date}): {day.focus} Day")
             for ex in day.exercises:
                 prog_note = f" {ex.notes}" if ex.notes else ""
-                output.append(
-                    f"  • {ex.name}: {ex.sets}×{ex.reps} @ {ex.weight_kg}kg{prog_note}"
-                )
+                weight = f"last logged: {ex.weight_kg}kg" if ex.weight_kg is not None else "no logged weight"
+                output.append(f"  • {ex.name}: {ex.sets}×{ex.reps} ({weight}){prog_note}")
             output.append("")
         
         return "\n".join(output)

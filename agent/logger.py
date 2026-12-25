@@ -33,7 +33,7 @@ class WorkoutLogger:
         """Create CSV file with headers if it doesn't exist."""
         if not self.csv_path.exists():
             self.csv_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.csv_path, 'w', newline='') as f:
+            with open(self.csv_path, 'w', newline='', encoding='utf-8') as f:
                 writer = csv.DictWriter(f, fieldnames=[
                     'date', 'exercise', 'sets', 'reps', 'weight_kg', 'rpe', 'notes'
                 ])
@@ -42,7 +42,7 @@ class WorkoutLogger:
     def log_workout(self, workout: Workout) -> bool:
         """Log a workout to CSV."""
         try:
-            with open(self.csv_path, 'a', newline='') as f:
+            with open(self.csv_path, 'a', newline='', encoding='utf-8') as f:
                 writer = csv.DictWriter(f, fieldnames=[
                     'date', 'exercise', 'sets', 'reps', 'weight_kg', 'rpe', 'notes'
                 ])
@@ -56,7 +56,7 @@ class WorkoutLogger:
         """Fetch recent workouts from CSV."""
         workouts = []
         try:
-            with open(self.csv_path, 'r') as f:
+            with open(self.csv_path, 'r', encoding='utf-8', newline='') as f:
                 reader = csv.DictReader(f)
                 for row in reader:
                     if row:
@@ -78,7 +78,8 @@ class WorkoutLogger:
         except FileNotFoundError:
             return []
         
-        # Sort by date descending and limit to N days
+        # Preserve the latest appended entry first when dates match.
+        workouts.reverse()
         workouts.sort(key=lambda w: w.date, reverse=True)
         return workouts[:days]
     

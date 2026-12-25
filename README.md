@@ -1,5 +1,10 @@
 # Workout AI Agent
 
+> **Prototype:** The local browser interface supports workout logging, history
+> and a draft plan; it does not connect to Claude, check equipment or recovery,
+> or recommend weight progression. The sections below may describe unfinished
+> features. See [QUICKSTART.md](QUICKSTART.md) for current instructions.
+
 A personal AI-powered workout planner that learns from your logs, adjusts intensity, and reschedules when life gets messy.
 
 ## 🎯 MVP Features (v1)

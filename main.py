@@ -1,166 +1,125 @@
-"""Main CLI entry point."""
+"""Command-line interface for workout logging and planning."""
 
 import argparse
+import json
 import sys
-from pathlib import Path
+from datetime import date
 
-# Add project root to path
-sys.path.insert(0, str(Path(__file__).parent))
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from agent.config import load_config
-from agent.logger import WorkoutLogger
-from agent.planner import WorkoutPlanner
-from agent.llm import WorkoutLLM
-from tools.core import save_workout, get_history, build_plan
+from agent.logger import Workout, WorkoutLogger
+from tools.core import build_plan
+
+
+class ManualWorkout(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    date: date
+    exercise: str = Field(min_length=1, strict=True)
+    sets: int = Field(gt=0, strict=True)
+    reps: int = Field(gt=0, strict=True)
+    weight_kg: float = Field(ge=0, strict=True, allow_inf_nan=False)
+    rpe: int = Field(ge=1, le=10, strict=True)
+    notes: str = Field(strict=True)
+
+
+def get_logger() -> WorkoutLogger:
+    config = load_config()
+    if config.data.source != "csv":
+        raise ValueError("Only CSV storage is currently supported; set data.source to csv.")
+    return WorkoutLogger(config.data.csv_path)
 
 
 def cmd_log(args):
-    """Interactive workout logging."""
-    print("\n📝 Log a Workout")
-    print("Example: 'Bench press: 5 sets of 5 reps at 100kg, RPE 8, felt strong'")
-    print("Type 'done' when finished.\n")
-    
-    try:
-        config = load_config()
-        llm = WorkoutLLM()
-        logger = WorkoutLogger()
-        
-        while True:
-            user_input = input("→ ").strip()
-            
-            if user_input.lower() == "done":
-                print("✅ Workout logged!")
-                break
-            
-            if not user_input:
-                continue
-            
-            # Safety check
-            is_safe, concern = llm.check_safety(user_input)
-            if not is_safe:
-                print(f"⚠️  {concern}")
-                print("Please consult a professional before continuing.")
-                continue
-            
-            # Parse workout
-            print("⏳ Parsing your workout...")
-            parsed = llm.parse_workout_log(user_input)
-            
-            if parsed.get("needs_review"):
-                print(f"Response: {parsed['raw']}")
-                confirm = input("Continue? (y/n): ").strip().lower()
-                if confirm != "y":
-                    continue
-            
-            # Save to log
-            if save_workout(
-                exercise=parsed.get("exercise", "Unknown"),
-                sets=parsed.get("sets", 3),
-                reps=parsed.get("reps", 8),
-                weight_kg=parsed.get("weight_kg", 0),
-                rpe=parsed.get("rpe", 7),
-                notes=parsed.get("notes", "")
-            ):
-                print("✅ Logged!")
-            else:
-                print("❌ Error logging workout")
-    
-    except FileNotFoundError as e:
-        print(f"❌ {e}")
-        print("Run: cp config/config.example.yaml config/config.yaml")
+    logger = get_logger()
+    print("Paste one single-line JSON workout, or type done.")
+    print('Required: date, exercise, sets, reps, weight_kg, rpe, notes.')
+    print("Review Claude's output before saving. For pain or injury, consult a healthcare professional.")
+    while True:
+        entry = input("> ").strip()
+        if entry.lower() == "done":
+            return
+        if not entry:
+            continue
+        try:
+            parsed = ManualWorkout.model_validate_json(entry)
+            if not parsed.exercise.strip():
+                raise ValueError("Exercise must not be blank.")
+        except (ValidationError, ValueError) as error:
+            print(f"Invalid workout; nothing saved: {error}")
+            continue
+
+        print(json.dumps(parsed.model_dump(mode="json"), ensure_ascii=False))
+        if input("Save this entry? [y/N] ").strip().lower() != "y":
+            print("Not saved.")
+            continue
+        workout = Workout(
+            date=parsed.date.isoformat(),
+            exercise=parsed.exercise.strip(),
+            sets=parsed.sets,
+            reps=parsed.reps,
+            weight_kg=parsed.weight_kg,
+            rpe=parsed.rpe,
+            notes=parsed.notes,
+        )
+        if logger.log_workout(workout):
+            print("Saved.")
+        else:
+            raise RuntimeError("Could not save workout.")
 
 
 def cmd_plan(args):
-    """Generate weekly workout plan."""
-    try:
-        config = load_config()
-        
-        print("\n📋 Generating your weekly plan...\n")
-        plan_text = build_plan(config.__dict__)
-        print(plan_text)
-        
-    except FileNotFoundError as e:
-        print(f"❌ {e}")
+    config = load_config()
+    if config.data.source != "csv":
+        raise ValueError("Only CSV storage is currently supported; set data.source to csv.")
+    print(build_plan(config.model_dump()))
 
 
 def cmd_history(args):
-    """Show recent workout history."""
-    exercise = args.exercise if hasattr(args, 'exercise') else None
-    limit = args.limit if hasattr(args, 'limit') else 10
-    
-    history = get_history(exercise=exercise, limit=limit)
-    
-    if not history:
+    logger = get_logger()
+    workouts = (logger.get_exercise_history(args.exercise, limit=args.limit)
+                if args.exercise else logger.get_history(days=args.limit))
+    if not workouts:
         print("No workouts found.")
         return
-    
-    print(f"\n📊 Recent Workouts ({len(history)})\n")
-    
-    for w in history:
-        print(f"{w['date']} | {w['exercise']}")
-        print(f"  {w['sets']}×{w['reps']} @ {w['weight_kg']}kg | RPE {w['rpe']}")
-        if w['notes']:
-            print(f"  Notes: {w['notes']}")
-        print()
+    for workout in workouts:
+        print(f"{workout.date} | {workout.exercise}: {workout.sets}x{workout.reps} "
+              f"@ {workout.weight_kg}kg | RPE {workout.rpe}")
+        if workout.notes:
+            print(f"  Notes: {workout.notes}")
 
 
 def cmd_progress(args):
-    """Check progression readiness."""
-    exercise = args.exercise
-    
-    logger = WorkoutLogger()
-    history = logger.get_exercise_history(exercise, limit=5)
-    
-    if not history:
-        print(f"❌ No history for {exercise}")
+    logger = get_logger()
+    workouts = logger.get_exercise_history(args.exercise, limit=5)
+    if not workouts:
+        print(f"No history for {args.exercise}.")
         return
-    
-    print(f"\n📈 {exercise} Progress Check\n")
-    
-    for w in history:
-        print(f"{w.date} | {w.sets}×{w.reps} @ {w.weight_kg}kg | RPE {w.rpe}")
-    
-    if logger.should_progress(exercise):
-        print(f"\n✅ Ready to progress! Increase weight by 2.5kg")
-    else:
-        print(f"\n⏳ Not quite ready yet. Keep building RPE.")
+    for workout in workouts:
+        print(f"{workout.date} | {workout.sets}x{workout.reps} "
+              f"@ {workout.weight_kg}kg | RPE {workout.rpe}")
+    print("Automatic progression is disabled. Review changes with a qualified trainer.")
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Workout AI Agent - Your personal fitness planner"
-    )
-    
-    subparsers = parser.add_subparsers(dest="command", help="Commands")
-    
-    # Log command
-    subparsers.add_parser("log", help="Log a new workout")
-    
-    # Plan command
-    subparsers.add_parser("plan", help="Get next week's workout plan")
-    
-    # History command
-    history_parser = subparsers.add_parser("history", help="Show recent workouts")
-    history_parser.add_argument("--exercise", help="Filter by exercise")
-    history_parser.add_argument("--limit", type=int, default=10, help="Number of records")
-    
-    # Progress command
-    progress_parser = subparsers.add_parser("progress", help="Check progression readiness")
-    progress_parser.add_argument("exercise", help="Exercise name")
-    
+    parser = argparse.ArgumentParser(description="Workout AI Agent")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers.add_parser("log", help="Paste a structured workout")
+    subparsers.add_parser("plan", help="Show a draft of next week's plan")
+    history = subparsers.add_parser("history", help="Show logged workouts")
+    history.add_argument("--exercise")
+    history.add_argument("--limit", type=int, default=10)
+    progress = subparsers.add_parser("progress", help="Review exercise history")
+    progress.add_argument("exercise")
     args = parser.parse_args()
-    
-    if args.command == "log":
-        cmd_log(args)
-    elif args.command == "plan":
-        cmd_plan(args)
-    elif args.command == "history":
-        cmd_history(args)
-    elif args.command == "progress":
-        cmd_progress(args)
-    else:
-        parser.print_help()
+    try:
+        {"log": cmd_log, "plan": cmd_plan, "history": cmd_history, "progress": cmd_progress}[args.command](args)
+    except (FileNotFoundError, ValidationError, ValueError, RuntimeError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

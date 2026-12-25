@@ -1,8 +1,8 @@
 # Example configuration - copy to config.yaml and fill in your details
 
 athlete:
-  name: "Your Name"
-  age: 25
+  name: "Venkat"
+  age: 32
   gender: "M"  # M or F
   
 training:
@@ -13,6 +13,8 @@ training:
     - "Wednesday"
     - "Thursday"
     - "Friday"
+    - "Saturday"
+    - "Sunday"
   
   # Equipment you have access to
   equipment:

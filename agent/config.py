@@ -44,7 +44,7 @@ class AutomationConfig(BaseModel):
 class SafetyConfig(BaseModel):
     medical_keywords: list[str] = []
     nutrition_keywords: list[str] = []
-    deload_on: Optional[Dict[str, Any]] = None
+    deload_on: Optional[list[Dict[str, Any]]] = None
 
 
 class Config(BaseModel):
@@ -65,7 +65,7 @@ def load_config(config_path: str = "config/config.yaml") -> Config:
             "Copy config/config.example.yaml to config/config.yaml and fill in your details."
         )
     
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f)
     
     return Config(**data)

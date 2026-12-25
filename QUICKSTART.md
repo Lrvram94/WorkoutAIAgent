@@ -1,184 +1,87 @@
 # Quick Start Guide
 
-## 1. Install Dependencies
+## 1. Install dependencies
 
-```bash
-pip install -r requirements.txt
+```powershell
+python -m pip install -r requirements.txt
 ```
 
-## 2. Set Up Your Config
+## 2. Configure
 
-Copy and customize the example config:
+In PowerShell, from the project directory:
 
-```bash
-cp config/config.example.yaml config/config.yaml
+```powershell
+if (-not (Test-Path .\config\config.yaml)) { Copy-Item .\config\config.example.yaml .\config\config.yaml }
 ```
 
-Edit `config/config.yaml` with your details:
-- **Your name, age, gender**
-- **Training days you're available** (e.g., Mon/Wed/Fri)
-- **Equipment access** (dumbbells, barbell, cables, etc.)
-- **Training split** (PPL, UL, Full Body, etc.)
-- **Goals** (strength, hypertrophy, or both)
-- **Estimated 1RMs** (for calculating working weights)
+Edit `config\config.yaml` and check your available training days, split and
+CSV path. Do not copy over an existing personal config unless you intend to
+replace it. Only CSV storage is currently supported.
 
-## 3. Set OpenAI API Key
+## 3. Open the workout interface
 
-```bash
-export OPENAI_API_KEY=sk-...
+```powershell
+python web_app.py
 ```
 
-Or add to `.env` (create `.env` file):
-```
-OPENAI_API_KEY=sk-...
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) on this computer.
+Enter an exercise and select **Save exercise**. Your recent activity and draft
+plan appear on the same page. Press Ctrl+C in the terminal to stop the server.
+The interface is local and has no login; other users of this computer may be
+able to access it while it is running.
+
+## 4. Optional: use Claude to format a workout
+
+Claude is optional: you can write the JSON yourself. The program does not
+connect to Claude or send any data to it. If you choose to use Claude, decide
+what personal information you are comfortable sharing with that service.
+
+Ask Claude:
+
+> Convert my workout into one single-line JSON object per exercise with exactly
+> these fields: `date` (YYYY-MM-DD), `exercise`, `sets`, `reps`, `weight_kg`,
+> `rpe` (1-10), and `notes`. Do not guess missing values; ask me for them.
+> Output JSON only.
+
+Check the result yourself. For example:
+
+```json
+{"date":"2026-12-25","exercise":"Bench Press","sets":3,"reps":8,"weight_kg":25,"rpe":7,"notes":"steady"}
 ```
 
-## 4. Log Your First Workout
+Run `python main.py log`, paste one object on a single line, and confirm with
+`y` to save. Type `done` to finish. You can paste several entries, confirming
+each one. A zero weight can be used for bodyweight exercises.
 
-```bash
-python main.py log
-```
+## 5. Optional: use the command line
 
-Example input:
-```
-Bench press: 5 sets of 5 reps at 100kg, RPE 8, felt strong
-Incline dumbbells: 4 sets of 8 reps at 32kg
-Done
-```
-
-## 5. Get Next Week's Plan
-
-```bash
+```powershell
+python main.py history
+python main.py history --exercise "Bench Press"
 python main.py plan
 ```
 
-Output:
-```
-📋 Week of 2026-12-29 – 2027-01-04
+The plan is an **unvalidated draft**, not personalized exercise advice: it
+does not check equipment, recovery, injuries or exercise suitability. It shows
+the last logged weight without recommending an increase, or indicates that no
+weight has been logged. Review exercises and loads with a qualified trainer.
+For pain or injury, stop the affected activity and seek advice from a qualified
+healthcare professional.
 
-Monday: Push Day
-  • Bench Press: 5×5 @ 105kg ↑ Progressed
-  • Incline Dumbbell Press: 4×8 @ 32kg
-  ...
-```
+### "OPENAI_API_KEY not set"
 
-## 6. Check Progression Status
+The manual logging workflow does not require an OpenAI or Claude API key.
+Do not paste API keys into the chat or commit them to Git.
 
-```bash
-python main.py progress "Bench Press"
-```
+## Limitations
 
-Output shows recent history and whether you're ready to increase weight.
-
-## 7. View Recent Workouts
-
-```bash
-# Show all recent workouts
-python main.py history
-
-# Show specific exercise
-python main.py history --exercise "Bench Press" --limit 5
-```
-
-## Commands Reference
-
-| Command | Description |
-|---------|-------------|
-| `python main.py log` | Interactively log a workout |
-| `python main.py plan` | Generate next week's plan |
-| `python main.py history [--exercise NAME] [--limit N]` | Show recent workouts |
-| `python main.py progress EXERCISE` | Check if ready to progress |
-
-## Safety Features
-
-The agent automatically checks for:
-- ✅ **Pain or injury** → Escalates to physiotherapist
-- ✅ **Extreme diet requests** → Refers to dietitian
-- ✅ **Low sleep** → Recommends deload week
-- ✅ **Missed days** → Reshuffles the week
-
-If you mention pain, injury, or medical concerns, it will respond:
-> "That sounds serious. Please consult a physiotherapist or doctor before continuing. In the meantime, here are some modified exercises..."
-
-## GitHub Action Setup (Optional)
-
-To get automatic weekly plans every Sunday at 9am NZT:
-
-1. **Add secret to GitHub**:
-   - Go to Settings → Secrets → New repository secret
-   - Name: `OPENAI_API_KEY`
-   - Value: Your OpenAI API key
-
-2. **Enable Actions**:
-   - GitHub automatically enables Actions
-   - Workflow runs Sunday 8pm UTC (9am NZT)
-   - Creates an issue with your weekly plan
+Google Sheets sync, automatic progression, sleep-based deloads, rescheduling,
+and the scheduled GitHub review are not ready for use. The scheduled workflow
+does not have access to your ignored local config or workout CSV. The other
+older project documents may describe features that have not been implemented.
 
 ## Testing
 
-Run the test suite:
-
-```bash
-pytest tests/ -v
+```powershell
+python -m pytest tests\test_planner.py -q
 ```
-
-Test specific module:
-```bash
-pytest tests/test_planner.py -v
-pytest tests/test_safety.py -v
-```
-
-## Progression Rules
-
-The planner automatically increases weight when:
-- **Last 2-3 workouts** had RPE ≥ 8 (felt challenging)
-- **Training frequency** shows consistent workouts
-
-Increase by:
-- **Strength (5×5 rep range)**: +2.5kg
-- **Hypertrophy (4×8 rep range)**: +1.25kg
-
-## Data Storage
-
-Workouts are saved to `data/workout_log.csv`:
-
-| date | exercise | sets | reps | weight_kg | rpe | notes |
-|------|----------|------|------|-----------|-----|-------|
-| 2026-12-25 10:30 | Bench Press | 5 | 5 | 100.0 | 8 | Good form |
-| 2026-12-25 10:45 | Incline DB | 4 | 8 | 32.0 | 7 | |
-
-You can open and edit this in Excel, Google Sheets, or any text editor.
-
-## Troubleshooting
-
-**"Config file not found"**
-```bash
-cp config/config.example.yaml config/config.yaml
-# Then edit config/config.yaml
-```
-
-**"OPENAI_API_KEY not set"**
-```bash
-export OPENAI_API_KEY=sk-...
-```
-
-**"No workouts found"**
-- You haven't logged any workouts yet
-- Run `python main.py log` to add one
-
-**Tests failing**
-- Ensure OPENAI_API_KEY is set
-- Run `pip install -r requirements.txt` again
-- Check Python version (3.9+)
-
-## Next Steps
-
-After running a few weeks:
-1. Review the CSV to spot patterns
-2. Adjust estimated 1RMs as you get stronger
-3. Consider moving training days based on how you feel
-4. Try different rep ranges (5×5 for strength, 4×8 for hypertrophy)
-
----
-
-Need help? Check [README.md](README.md) for feature overview or create an issue.

@@ -84,7 +84,7 @@ def build_plan(config: Dict[str, Any]) -> str:
     from agent.planner import WorkoutPlanner
     from agent.logger import WorkoutLogger
     
-    logger = WorkoutLogger()
+    logger = WorkoutLogger(config.get("data", {}).get("csv_path", "data/workout_log.csv"))
     planner = WorkoutPlanner(logger, config)
     
     days = planner.build_week()
