@@ -1,10 +1,13 @@
 import http.client
 import json
 import threading
+import csv
 
 import pytest
 
 from agent.config import load_config
+from agent.logger import Workout
+from agent.planner import WorkoutPlanner
 from web_app import WorkoutServer
 
 
@@ -29,6 +32,18 @@ def request(server, method, path, body=None, headers=None):
         return response.status, response.read()
     finally:
         connection.close()
+
+
+def state(server):
+    status, body = request(server, "GET", "/api/state")
+    assert status == 200
+    return json.loads(body)
+
+
+def post(server, path, data):
+    headers = {"Content-Type": "application/json", "X-Workout-Token": server.token,
+               "Origin": f"http://127.0.0.1:{server.server_port}"}
+    return request(server, "POST", path, json.dumps(data), headers)
 
 
 def test_log_workout_and_show_it_in_history_and_plan(server):
@@ -64,3 +79,247 @@ def test_invalid_or_unauthorized_requests_do_not_save(server):
     assert "sets" in json.loads(body)["error"]
     assert server.logger.get_history() == []
     assert request(server, "GET", "/api/state", headers={"Host": "example.com"})[0] == 400
+
+
+def test_exercise_picker_includes_templates_and_custom_history(server):
+    workout = {"date": "2026-12-25", "exercise": "My Custom Exercise", "sets": 3,
+               "reps": 8, "weight_kg": 25, "rpe": 7, "notes": ""}
+    assert post(server, "/api/workouts", workout)[0] == 201
+    choices = state(server)["exercises"]
+    assert "Bench Press" in choices
+    assert "My Custom Exercise" in choices
+    assert {"Dumbbell Curls", "Hammer Curls", "Cable Curls", "Preacher Curls",
+            "Concentration Curls", "Incline Dumbbell Curls"} <= set(choices)
+    groups = state(server)["exercise_groups"]
+    assert [group["name"] for group in groups] == [
+        "Legs", "Chest", "Back", "Shoulders", "Biceps", "Triceps", "Other exercises"
+    ]
+    assert "Squats" in groups[0]["exercises"]
+    assert "Bench Press" in groups[1]["exercises"]
+    assert {"Dumbbell Bench Press", "Incline Barbell Press", "Incline Dumbbell Press",
+            "Decline Barbell Press", "Decline Dumbbell Press", "Dumbbell Chest Fly",
+            "Cable Chest Fly"} <= set(groups[1]["exercises"])
+    assert {"Rack Pulls", "Seated Cable Row"} <= set(groups[2]["exercises"])
+    assert "Hammer Curls" in groups[4]["exercises"]
+    assert "My Custom Exercise" in groups[-1]["exercises"]
+    assert set(choices) == {name for group in groups for name in group["exercises"]}
+    assert len({name.casefold() for name in choices}) == len(choices)
+    planned = {
+        exercise for split in WorkoutPlanner.SPLIT_TEMPLATES.values()
+        for exercises in split.values() for exercise in exercises
+    }
+    assert planned <= set(choices)
+
+
+def test_past_workouts_include_all_entries_grouped_by_date(server):
+    assert state(server)["past_workouts"] == []
+    for i in range(35):
+        day = "2026-12-24" if i < 32 else "2026-12-25"
+        timestamp = f"{day} 08:30" if i == 31 else day
+        server.logger.log_workout(Workout(timestamp, f"Exercise {i}", 3, 8, i, rpe=7))
+    result = state(server)
+    assert len(result["history"]) == 30
+    groups = result["past_workouts"]
+    assert [group["date"] for group in groups] == ["2026-12-25", "2026-12-24"]
+    assert len(groups[0]["workouts"]) == 3
+    assert len(groups[1]["workouts"]) == 32
+    assert any(workout["exercise"] == "Exercise 0" for workout in groups[1]["workouts"])
+    assert any(workout["exercise"] == "Exercise 31" for workout in groups[1]["workouts"])
+
+
+def test_edit_and_delete_target_correct_duplicate_and_refresh_plan(server):
+    workout = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
+               "reps": 8, "weight_kg": 25, "rpe": 7, "notes": ""}
+    assert post(server, "/api/workouts", workout)[0] == 201
+    assert post(server, "/api/workouts", workout)[0] == 201
+    original = state(server)
+    newer, older = original["history"]
+    updated = {**workout, "weight_kg": 30}
+    status, _ = post(server, "/api/workouts/update", {
+        "index": newer["index"], "revision": original["revision"], "workout": updated,
+    })
+    assert status == 200
+    after_edit = state(server)
+    assert [entry["weight_kg"] for entry in after_edit["history"]] == [30, 25]
+    assert after_edit["plan"][0]["exercises"][0]["weight_kg"] == 30
+    status, _ = post(server, "/api/workouts/delete", {
+        "index": older["index"], "revision": after_edit["revision"],
+    })
+    assert status == 200
+    assert [entry["weight_kg"] for entry in state(server)["history"]] == [30]
+
+
+def test_stale_edit_and_invalid_edit_leave_history_unchanged(server):
+    workout = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
+               "reps": 8, "weight_kg": 25, "rpe": 7, "notes": ""}
+    assert post(server, "/api/workouts", workout)[0] == 201
+    old_state = state(server)
+    assert post(server, "/api/workouts", {**workout, "exercise": "Squats"})[0] == 201
+    status, _ = post(server, "/api/workouts/delete", {
+        "index": old_state["history"][0]["index"], "revision": old_state["revision"],
+    })
+    assert status == 409
+    current = state(server)
+    status, _ = post(server, "/api/workouts/update", {
+        "index": current["history"][0]["index"], "revision": current["revision"],
+        "workout": {**workout, "sets": 0},
+    })
+    assert status == 400
+    assert len(state(server)["history"]) == 2
+
+
+def test_edits_preserve_extra_columns_and_existing_entries(server):
+    with server.logger.csv_path.open("w", encoding="utf-8", newline="") as output:
+        writer = csv.writer(output)
+        writer.writerow(["date", "exercise", "sets", "reps", "weight_kg", "rpe", "notes", "extra"])
+        writer.writerow(["2026-12-25", "Bench Press", "3", "8", "25", "7", "", "keep me"])
+    snapshot = state(server)
+    workout = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
+               "reps": 8, "weight_kg": 30, "rpe": 7, "notes": ""}
+    assert post(server, "/api/workouts/update", {
+        "index": snapshot["history"][0]["index"], "revision": snapshot["revision"],
+        "workout": workout,
+    })[0] == 200
+    assert post(server, "/api/workouts", workout)[0] == 201
+    with server.logger.csv_path.open(encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source))
+    assert rows[0]["extra"] == "keep me"
+    assert rows[1]["extra"] == ""
+
+
+def test_failed_replace_does_not_destroy_original(server, monkeypatch):
+    workout = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
+               "reps": 8, "weight_kg": 25, "rpe": 7, "notes": ""}
+    assert post(server, "/api/workouts", workout)[0] == 201
+    snapshot = state(server)
+    before = server.logger.csv_path.read_bytes()
+    def fail_replace(*args):
+        raise OSError("replacement failed")
+    monkeypatch.setattr("agent.logger.os.replace", fail_replace)
+    status, _ = post(server, "/api/workouts/delete", {
+        "index": snapshot["history"][0]["index"], "revision": snapshot["revision"],
+    })
+    assert status == 500
+    assert server.logger.csv_path.read_bytes() == before
+    assert not list(server.logger.csv_path.parent.glob(".workout-edit-*.tmp"))
+
+
+def test_external_change_during_edit_is_not_overwritten(server, monkeypatch):
+    workout = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
+               "reps": 8, "weight_kg": 25, "rpe": 7, "notes": ""}
+    assert post(server, "/api/workouts", workout)[0] == 201
+    snapshot = state(server)
+    original = server.logger.csv_path.read_bytes()
+    extra = b"2026-12-26,Squats,3,8,30,7,external\r\n"
+
+    def external_write(source, target):
+        server.logger.csv_path.write_bytes(original + extra)
+
+    monkeypatch.setattr("agent.logger.shutil.copymode", external_write)
+    status, _ = post(server, "/api/workouts/delete", {
+        "index": snapshot["history"][0]["index"], "revision": snapshot["revision"],
+    })
+    assert status == 409
+    assert server.logger.csv_path.read_bytes() == original + extra
+
+
+def test_backup_restore_round_trip_preserves_legacy_dates_and_extra_columns(server):
+    original = (
+        b"date,exercise,sets,reps,weight_kg,rpe,notes,extra\r\n"
+        b"2026-12-24 08:30,Bench Press,3,8,25,0,steady,keep\r\n"
+    )
+    server.logger.csv_path.write_bytes(original)
+    status, backup = request(server, "GET", "/api/backup")
+    assert status == 200 and backup == original
+    assert post(server, "/api/workouts", {
+        "date": "2026-12-25", "exercise": "Squats", "sets": 3,
+        "reps": 8, "weight_kg": 30, "rpe": 7, "notes": "",
+    })[0] == 201
+    revision = state(server)["revision"]
+    status, _ = post(server, "/api/backup/restore", {
+        "revision": revision, "csv": backup.decode("utf-8"),
+    })
+    assert status == 200
+    assert server.logger.csv_path.read_bytes() == original
+    assert state(server)["past_workouts"][0]["workouts"][0]["exercise"] == "Bench Press"
+
+
+@pytest.mark.parametrize("backup", [
+    "date,exercise\n2026-12-25,Bench Press\n",
+    "date,exercise,sets,reps,weight_kg,rpe,notes\n2026-12-25,Squats,0,8,30,7,\n",
+    "date,exercise,sets,reps,weight_kg,rpe,notes\n2026-12-25,Squats,3,8,nan,7,\n",
+    "date,exercise,sets,reps,weight_kg,rpe,notes\nnot-a-date,Squats,3,8,30,7,\n",
+    'date,exercise,sets,reps,weight_kg,rpe,notes\n2026-12-25,"unclosed\n',
+])
+def test_invalid_backup_does_not_replace_history(server, backup):
+    original = server.logger.csv_path.read_bytes()
+    status, _ = post(server, "/api/backup/restore", {
+        "revision": state(server)["revision"], "csv": backup,
+    })
+    assert status == 400
+    assert server.logger.csv_path.read_bytes() == original
+
+
+def test_restore_rejects_stale_revision_and_unauthorized_requests(server):
+    initial = state(server)
+    backup = server.logger.csv_path.read_text(encoding="utf-8")
+    assert post(server, "/api/workouts", {
+        "date": "2026-12-25", "exercise": "Squats", "sets": 3,
+        "reps": 8, "weight_kg": 30, "rpe": 7, "notes": "",
+    })[0] == 201
+    current = server.logger.csv_path.read_bytes()
+    payload = {"revision": initial["revision"], "csv": backup}
+    assert post(server, "/api/backup/restore", payload)[0] == 409
+    assert request(server, "POST", "/api/backup/restore", json.dumps(payload),
+                   {"Content-Type": "application/json"})[0] == 403
+    assert server.logger.csv_path.read_bytes() == current
+
+
+def test_restore_failed_replace_preserves_current_history(server, monkeypatch):
+    revision = state(server)["revision"]
+    original = server.logger.csv_path.read_bytes()
+
+    def fail_replace(*args):
+        raise OSError("replacement failed")
+
+    monkeypatch.setattr("agent.logger.os.replace", fail_replace)
+    status, _ = post(server, "/api/backup/restore", {
+        "revision": revision, "csv": original.decode("utf-8"),
+    })
+    assert status == 500
+    assert server.logger.csv_path.read_bytes() == original
+    assert not list(server.logger.csv_path.parent.glob(".workout-edit-*.tmp"))
+
+
+def test_external_change_during_restore_is_not_overwritten(server, monkeypatch):
+    revision = state(server)["revision"]
+    original = server.logger.csv_path.read_bytes()
+    extra = b"2026-12-26,Squats,3,8,30,7,external\r\n"
+
+    def external_write(source, target):
+        server.logger.csv_path.write_bytes(original + extra)
+
+    monkeypatch.setattr("agent.logger.shutil.copymode", external_write)
+    status, _ = post(server, "/api/backup/restore", {
+        "revision": revision, "csv": original.decode("utf-8"),
+    })
+    assert status == 409
+    assert server.logger.csv_path.read_bytes() == original + extra
+
+
+def test_edit_older_entry_outside_recent_history(server):
+    for i in range(31):
+        server.logger.log_workout(Workout("2026-12-24", f"Exercise {i}", 3, 8, i, rpe=7))
+    snapshot = state(server)
+    old = next(entry for entry in snapshot["past_workouts"][0]["workouts"]
+               if entry["exercise"] == "Exercise 0")
+    assert old not in snapshot["history"]
+    status, _ = post(server, "/api/workouts/update", {
+        "index": old["index"], "revision": snapshot["revision"],
+        "workout": {"date": "2026-12-24", "exercise": "Exercise 0", "sets": 3,
+                    "reps": 10, "weight_kg": 2, "rpe": 7, "notes": ""},
+    })
+    assert status == 200
+    updated = next(entry for entry in state(server)["past_workouts"][0]["workouts"]
+                   if entry["exercise"] == "Exercise 0")
+    assert (updated["weight_kg"], updated["reps"]) == (2, 10)

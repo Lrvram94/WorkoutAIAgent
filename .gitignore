@@ -29,6 +29,8 @@ config/credentials.json
 
 # Data
 data/workout_log.csv
+*.csv.lock
+.workout-edit-*.tmp
 
 # IDE
 .vscode/

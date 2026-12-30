@@ -32,8 +32,9 @@
         </div>
         <p class="section-copy">Record an exercise you completed. All fields are required unless marked optional.</p>
         <form id="workout-form">
-          <div class="field"><label for="exercise">Exercise</label><input id="exercise" name="exercise" type="text" placeholder="e.g. Bench Press" maxlength="160" required></div>
-          <div class="field"><label for="date">Date</label><input id="date" name="date" type="date" required></div>
+          <div class="field"><label for="exercise">Exercise</label><select id="exercise" name="exercise" required><option value="" selected disabled>Choose an exercise</option></select><small>Exercises are grouped by body part.</small></div>
+          <div class="field" id="custom-exercise-field" hidden><label for="custom-exercise">Custom exercise</label><input id="custom-exercise" name="custom_exercise" type="text" maxlength="160" disabled></div>
+          <div class="field"><label for="date">Date</label><input id="date" name="date" type="date" required><small id="date-help" role="status"></small></div>
           <div class="field-row">
             <div class="field"><label for="sets">Sets</label><input id="sets" name="sets" type="number" min="1" step="1" placeholder="3" required></div>
             <div class="field"><label for="reps">Reps / set</label><input id="reps" name="reps" type="number" min="1" step="1" placeholder="8" required></div>
@@ -44,6 +45,7 @@
           </div>
           <div class="field"><label for="notes">Notes <span>optional</span></label><textarea id="notes" name="notes" rows="2" maxlength="4000" placeholder="How did it feel?"></textarea></div>
           <button type="submit" id="save-button">Save exercise <span aria-hidden="true">↗</span></button>
+          <button type="button" id="cancel-edit" class="secondary-button" hidden>Cancel editing</button>
           <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
         </form>
         <p class="privacy-note"><span aria-hidden="true">◉</span> Saved to your local CSV. Nothing is sent to Claude.</p>
@@ -65,6 +67,41 @@
             <span class="section-number">02</span>
           </div>
           <div id="history" class="history-list"><p class="empty">Loading your activity…</p></div>
+          <p id="history-message" class="form-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card history-card" aria-labelledby="past-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">YOUR TRAINING HISTORY</p><h2 id="past-title">Past workouts</h2></div>
+            <span class="section-number">03</span>
+          </div>
+          <p class="section-copy past-copy">Explore each day to see your exercises, weights and reps.</p>
+          <div id="past-workouts" class="past-list"><p class="empty">Loading your workout history…</p></div>
+          <p id="past-message" class="form-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card" aria-labelledby="progress-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">YOUR PROGRESS</p><h2 id="progress-title">Exercise progress</h2></div>
+            <span class="section-number">04</span>
+          </div>
+          <p class="section-copy">Compare your logged weight and reps in order. Points are evenly spaced, with one per exercise entry.</p>
+          <div class="field"><label for="progress-exercise">Exercise</label><select id="progress-exercise" disabled><option value="">No exercises logged yet</option></select></div>
+          <div id="progress-results" class="progress-results"></div>
+        </section>
+
+        <section class="card" aria-labelledby="backup-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">KEEP YOUR DATA SAFE</p><h2 id="backup-title">Backup &amp; restore</h2></div>
+            <span class="section-number">05</span>
+          </div>
+          <p class="section-copy">Download your workouts as a CSV backup. Restoring replaces all current workouts; download a fresh backup first.</p>
+          <div class="backup-actions">
+            <button type="button" id="download-backup">Download backup</button>
+            <label for="restore-file">Choose backup to restore</label>
+            <input id="restore-file" type="file" accept=".csv,text/csv" disabled>
+          </div>
+          <p id="backup-message" class="form-message" role="status" aria-live="polite"></p>
         </section>
       </div>
     </div>

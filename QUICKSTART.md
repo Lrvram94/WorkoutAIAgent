@@ -26,7 +26,23 @@ python web_app.py
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000) on this computer.
 Enter an exercise and select **Save exercise**. Your recent activity and draft
-plan appear on the same page. Press Ctrl+C in the terminal to stop the server.
+plan appear on the same page. Choose an exercise by body part, or select
+**Other** to add a custom exercise.
+Use **Edit** or **Delete** next to an entry in **Recent activity** or **Past
+workouts** to correct it; deleting asks for confirmation. If the history
+changed elsewhere, refresh before retrying. Open a date under **Past workouts**
+to see all exercises logged that day.
+Choose an exercise under **Exercise progress** to see its logged weight and
+reps in chronological order. Points are evenly spaced and each represents one
+entry, including multiple entries on the same date; the table shows exact values.
+
+Use **Download backup** to save a copy of your CSV in a safe location. To
+restore, select a backup under **Backup & restore** and confirm. Restoring
+**replaces all current workouts**, rather than merging them, so download a
+fresh backup first. Invalid backups and outdated changes are rejected without
+replacing the current file. The restore request is limited to 32 MiB,
+including request formatting.
+Press Ctrl+C in the terminal to stop the server.
 The interface is local and has no login; other users of this computer may be
 able to access it while it is running.
 
