@@ -4,6 +4,7 @@ import threading
 import csv
 import io
 import sqlite3
+import sys
 
 import pytest
 
@@ -11,6 +12,7 @@ from agent.config import load_config
 from agent.logger import Workout
 from agent.planner import WorkoutPlanner
 from web_app import WorkoutServer
+import web_app
 
 
 @pytest.fixture
@@ -571,3 +573,87 @@ def test_edit_older_entry_outside_recent_history(server):
         if entry["exercise"] == "Exercise 0"
     )
     assert (updated["weight_kg"], updated["reps"]) == (2, 10)
+
+
+def test_busy_port_does_not_start_csv_migration(server, tmp_path):
+    config = load_config("config/config.example.yaml")
+    source = tmp_path / "legacy.csv"
+    source.write_text("invalid\n", encoding="utf-8")
+    config.data.csv_path = str(source)
+    with pytest.raises(OSError):
+        WorkoutServer(("127.0.0.1", server.server_port), config)
+    assert not (tmp_path / "legacy.sqlite3").exists()
+    assert source.read_text(encoding="utf-8") == "invalid\n"
+
+
+def test_server_can_restart_after_a_request(tmp_path):
+    config = load_config("config/config.example.yaml")
+    config.data.csv_path = str(tmp_path / "workouts.csv")
+    first = WorkoutServer(("127.0.0.1", 0), config)
+    thread = threading.Thread(target=first.serve_forever)
+    thread.start()
+    port = first.server_port
+    try:
+        assert request(first, "GET", "/api/state")[0] == 200
+    finally:
+        first.shutdown()
+        thread.join()
+        first.server_close()
+    second = WorkoutServer(("127.0.0.1", port), config)
+    second.server_close()
+
+
+def test_storage_initialization_failure_releases_port(tmp_path, monkeypatch):
+    config = load_config("config/config.example.yaml")
+    config.data.csv_path = str(tmp_path / "workouts.csv")
+    port = None
+    original_bind = WorkoutServer.server_bind
+
+    def capture_port(server):
+        nonlocal port
+        original_bind(server)
+        port = server.server_port
+
+    def fail_storage(_config):
+        raise ValueError("Invalid storage")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(WorkoutServer, "server_bind", capture_port)
+        patch.setattr(web_app, "create_logger", fail_storage)
+        with pytest.raises(ValueError, match="Invalid storage"):
+            WorkoutServer(("127.0.0.1", 0), config)
+
+    assert port is not None
+    server = WorkoutServer(("127.0.0.1", port), config)
+    server.server_close()
+
+
+@pytest.mark.parametrize("result", [True, False])
+def test_optional_browser_opens_after_server_initialization(monkeypatch, capsys, result):
+    events = []
+
+    class FakeServer:
+        server_port = 43210
+
+        def __init__(self, address, config):
+            events.append("initialized")
+
+        def serve_forever(self):
+            events.append("serving")
+
+        def server_close(self):
+            events.append("closed")
+
+    def open_browser(url):
+        assert url == "http://127.0.0.1:43210"
+        events.append("browser")
+        return result
+
+    monkeypatch.setattr(web_app, "WorkoutServer", FakeServer)
+    monkeypatch.setattr(web_app, "load_config", lambda: None)
+    monkeypatch.setattr(web_app.webbrowser, "open", open_browser)
+    monkeypatch.setattr(sys, "argv", ["web_app.py", "--open-browser"])
+    web_app.main()
+    assert events == ["initialized", "browser", "serving", "closed"]
+    if not result:
+        assert "Open http://127.0.0.1:43210 manually" in capsys.readouterr().out

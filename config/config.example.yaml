@@ -1,9 +1,9 @@
 # Example configuration - copy to config.yaml and fill in your details
 
 athlete:
-  name: "Venkat"
-  age: 32
-  gender: "M"  # M or F
+  name: "Your Name"
+  age: 30
+  gender: "unspecified"
   
 training:
   # Days you can train

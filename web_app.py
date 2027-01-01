@@ -3,8 +3,12 @@
 import argparse
 import csv
 import json
+import os
 import secrets
+import socket
 import sqlite3
+import webbrowser
+from contextlib import ExitStack
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -77,13 +81,23 @@ class RestoreBackup(BaseModel):
 
 
 class WorkoutServer(HTTPServer):
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
     def __init__(self, address: tuple[str, int], config: Config):
         if address[0] != "127.0.0.1":
             raise ValueError("The interface must bind to 127.0.0.1.")
         self.config = config
-        self.logger = create_logger(config.data)
         self.token = secrets.token_urlsafe(32)
         super().__init__(address, WorkoutHandler)
+        with ExitStack() as cleanup:
+            cleanup.callback(self.server_close)
+            self.logger = create_logger(config.data)
+            cleanup.pop_all()
 
 
 class WorkoutHandler(BaseHTTPRequestHandler):
@@ -265,13 +279,21 @@ class WorkoutHandler(BaseHTTPRequestHandler):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the local workout interface.")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--open-browser", action="store_true", help="Open the app in a browser")
     args = parser.parse_args()
     try:
         server = WorkoutServer(("127.0.0.1", args.port), load_config())
     except (OSError, sqlite3.Error, csv.Error, ValueError, ValidationError) as error:
         parser.exit(1, f"Could not start: {error}\n")
-    print(f"Open http://127.0.0.1:{server.server_port} in your browser. Press Ctrl+C to stop.")
+    url = f"http://127.0.0.1:{server.server_port}"
+    print(f"Open {url} in your browser. Press Ctrl+C to stop.")
     try:
+        if args.open_browser:
+            try:
+                if not webbrowser.open(url):
+                    print(f"Could not open a browser automatically. Open {url} manually.")
+            except (OSError, webbrowser.Error) as error:
+                print(f"Could not open a browser automatically: {error}. Open {url} manually.")
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nStopped.")

@@ -1,14 +1,33 @@
 # Quick Start Guide
 
-## 1. Install dependencies
+## 1. Start on Windows
+
+Install [Python 3.10 or newer](https://www.python.org/downloads/) and enable the
+Python launcher or add Python to PATH during installation. Download the
+repository and extract the ZIP completely, or clone it. Double-click `start.bat`
+in the project folder.
+
+On the first run, the launcher creates `.venv` and installs dependencies;
+internet access is needed. It creates `config\config.yaml` from the example
+only if you do not already have one. Later launches reuse the environment and
+normally work offline. Keep the launcher window open, and press Ctrl+C to stop.
+If the browser does not open automatically, visit
+[http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+If Python is not found, install it with the options above and try again. If
+dependency installation fails, check your internet connection and retry. If
+port 8000 is in use, stop the other application using it before retrying. If
+the launcher reports an incomplete `.venv`, rename that folder before retrying.
+
+### Manual setup
+
+Alternatively, install dependencies from the project directory:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-## 2. Configure
-
-In PowerShell, from the project directory:
+Then create your configuration:
 
 ```powershell
 if (-not (Test-Path .\config\config.yaml)) { Copy-Item .\config\config.example.yaml .\config\config.yaml }
@@ -16,6 +35,8 @@ if (-not (Test-Path .\config\config.yaml)) { Copy-Item .\config\config.example.y
 
 Edit `config\config.yaml` and check your available training days and split.
 Do not copy over an existing personal config unless you intend to replace it.
+
+## 2. Configuration and storage
 
 Workouts are stored in SQLite. By default, the database is
 `data\workout_log.sqlite3`; if you configured a different `csv_path`, the
@@ -34,11 +55,9 @@ imports the CSV again if it still exists.
 
 ## 3. Open the workout interface
 
-```powershell
-python web_app.py
-```
-
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) on this computer.
+The Windows launcher opens the app automatically. If starting manually, run
+`python web_app.py`, then open
+[http://127.0.0.1:8000](http://127.0.0.1:8000) on this computer.
 Enter an exercise and select **Save exercise**. Your recent activity and draft
 plan appear on the same page. Choose an exercise by body part, or select
 **Other** to add a custom exercise.
@@ -118,5 +137,5 @@ older project documents may describe features that have not been implemented.
 ## Testing
 
 ```powershell
-python -m pytest tests\test_sqlite_storage.py tests\test_web_app.py tests\test_planner.py -q
+python -m pytest tests\test_sqlite_storage.py tests\test_web_app.py tests\test_planner.py tests\test_windows_launcher.py -q
 ```
