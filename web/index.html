@@ -8,32 +8,50 @@
     <script src="/app.js" defer></script>
   </head>
   <body>
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">W</span
-        ><span>workout<span class="brand-light"> companion</span></span>
+    <nav class="topbar" aria-label="Sections">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span>workout<span class="brand-light"> companion</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="#plan-section">Plan</a>
+        <a href="#history-section">History</a>
+        <a href="#progress-section">Progress</a>
+        <a href="#backup-section">Backup</a>
+        <a class="nav-cta" href="#log-section">Log workout</a>
       </div>
-      <span class="local-badge"><span aria-hidden="true"></span> Your local space</span>
+    </nav>
+
+    <header class="hero" id="top">
+      <svg
+        class="hero-waves"
+        viewBox="0 0 1200 120"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M0 60 C200 10 400 110 600 60 S1000 10 1200 60" />
+        <path d="M0 75 C200 25 400 125 600 75 S1000 25 1200 75" />
+        <path d="M0 90 C200 40 400 140 600 90 S1000 40 1200 90" />
+      </svg>
+      <div class="hero-content">
+        <p class="hero-badge">Runs privately on your computer</p>
+        <h1>Lift today. <span>See it add up.</span></h1>
+        <p class="hero-copy">
+          Log each exercise, look back at your training and keep a draft of next week in view. No
+          account needed.
+        </p>
+        <div class="hero-actions">
+          <a class="hero-button" href="#log-section">Log a workout</a>
+          <a class="hero-button hero-button-outline" href="#plan-section">See next week</a>
+        </div>
+      </div>
     </header>
 
     <main class="shell">
-      <section class="intro">
-        <div>
-          <p class="eyebrow">YOUR TRAINING, IN ONE PLACE</p>
-          <h1>Show up for <em>you.</em></h1>
-          <p class="intro-copy">
-            A little progress adds up. Log what you did and keep your next week in view.
-          </p>
-        </div>
-        <div class="intro-note">
-          <span class="note-icon" aria-hidden="true">✦</span
-          ><span>Built for consistency,<br /><strong>not perfection.</strong></span>
-        </div>
-      </section>
-
       <div id="app-error" class="notice error" role="alert" hidden></div>
       <div class="layout">
-        <section class="card log-card" aria-labelledby="log-title">
+        <section class="card log-card" id="log-section" aria-labelledby="log-title">
           <div class="section-heading">
             <div>
               <p class="eyebrow">ONE EXERCISE AT A TIME</p>
@@ -146,7 +164,7 @@
         </section>
 
         <div class="right-column">
-          <section class="card plan-card" aria-labelledby="plan-title">
+          <section class="card plan-card" id="plan-section" aria-labelledby="plan-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">A LOOK AHEAD</p>
@@ -162,7 +180,7 @@
             <div id="plan" class="plan-list"><p class="empty">Loading your plan…</p></div>
           </section>
 
-          <section class="card history-card" aria-labelledby="history-title">
+          <section class="card history-card" id="history-section" aria-labelledby="history-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">EVERY SESSION COUNTS</p>
@@ -191,7 +209,7 @@
             <p id="past-message" class="form-message" role="status" aria-live="polite"></p>
           </section>
 
-          <section class="card" aria-labelledby="progress-title">
+          <section class="card" id="progress-section" aria-labelledby="progress-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">YOUR PROGRESS</p>
@@ -212,7 +230,7 @@
             <div id="progress-results" class="progress-results"></div>
           </section>
 
-          <section class="card" aria-labelledby="backup-title">
+          <section class="card" id="backup-section" aria-labelledby="backup-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">KEEP YOUR DATA SAFE</p>
