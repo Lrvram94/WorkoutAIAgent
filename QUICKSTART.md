@@ -14,9 +14,23 @@ In PowerShell, from the project directory:
 if (-not (Test-Path .\config\config.yaml)) { Copy-Item .\config\config.example.yaml .\config\config.yaml }
 ```
 
-Edit `config\config.yaml` and check your available training days, split and
-CSV path. Do not copy over an existing personal config unless you intend to
-replace it. Only CSV storage is currently supported.
+Edit `config\config.yaml` and check your available training days and split.
+Do not copy over an existing personal config unless you intend to replace it.
+
+Workouts are stored in SQLite. By default, the database is
+`data\workout_log.sqlite3`; if you configured a different `csv_path`, the
+database uses that path with a `.sqlite3` extension. You may instead set
+`data.sqlite_path` to an explicit database path. Existing configurations with
+`source: csv` are treated as legacy settings and use SQLite too.
+
+Before upgrading, stop any older running instances of the app. On the first
+start, an existing CSV at `csv_path` is imported into the new database. The
+CSV is left unchanged as a historical copy; later changes are saved only in
+SQLite and do not update that CSV. If the import fails, the app reports the
+error and does not change the CSV; fix the CSV before retrying. Do not delete
+or move the CSV until you have verified your history and saved a fresh backup.
+If the database is removed, the next start treats it as a new database and
+imports the CSV again if it still exists.
 
 ## 3. Open the workout interface
 
@@ -36,12 +50,17 @@ Choose an exercise under **Exercise progress** to see its logged weight and
 reps in chronological order. Points are evenly spaced and each represents one
 entry, including multiple entries on the same date; the table shows exact values.
 
-Use **Download backup** to save a copy of your CSV in a safe location. To
+Use **Download backup** to export your current database as a CSV in a safe
+location. To
 restore, select a backup under **Backup & restore** and confirm. Restoring
 **replaces all current workouts**, rather than merging them, so download a
 fresh backup first. Invalid backups and outdated changes are rejected without
 replacing the current file. The restore request is limited to 32 MiB,
 including request formatting.
+The database and exported backups are local files. Avoid accessing the same
+SQLite database simultaneously from multiple computers or through a synced
+folder; export a CSV backup to transfer workouts instead. Default database files
+are ignored by Git; ensure a custom database path is also excluded.
 Press Ctrl+C in the terminal to stop the server.
 The interface is local and has no login; other users of this computer may be
 able to access it while it is running.
@@ -93,11 +112,11 @@ Do not paste API keys into the chat or commit them to Git.
 
 Google Sheets sync, automatic progression, sleep-based deloads, rescheduling,
 and the scheduled GitHub review are not ready for use. The scheduled workflow
-does not have access to your ignored local config or workout CSV. The other
+does not have access to your ignored local config or workout database. The other
 older project documents may describe features that have not been implemented.
 
 ## Testing
 
 ```powershell
-python -m pytest tests\test_planner.py -q
+python -m pytest tests\test_sqlite_storage.py tests\test_web_app.py tests\test_planner.py -q
 ```

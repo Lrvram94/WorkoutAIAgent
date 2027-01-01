@@ -1,111 +1,239 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Workout Companion</title>
-  <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">W</span><span>workout<span class="brand-light"> companion</span></span></div>
-    <span class="local-badge"><span aria-hidden="true"></span> Your local space</span>
-  </header>
-
-  <main class="shell">
-    <section class="intro">
-      <div>
-        <p class="eyebrow">YOUR TRAINING, IN ONE PLACE</p>
-        <h1>Show up for <em>you.</em></h1>
-        <p class="intro-copy">A little progress adds up. Log what you did and keep your next week in view.</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workout Companion</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">W</span
+        ><span>workout<span class="brand-light"> companion</span></span>
       </div>
-      <div class="intro-note"><span class="note-icon" aria-hidden="true">✦</span><span>Built for consistency,<br><strong>not perfection.</strong></span></div>
-    </section>
+      <span class="local-badge"><span aria-hidden="true"></span> Your local space</span>
+    </header>
 
-    <div id="app-error" class="notice error" role="alert" hidden></div>
-    <div class="layout">
-      <section class="card log-card" aria-labelledby="log-title">
-        <div class="section-heading">
-          <div><p class="eyebrow">ONE EXERCISE AT A TIME</p><h2 id="log-title">Log a workout</h2></div>
-          <span class="section-number">01</span>
+    <main class="shell">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">YOUR TRAINING, IN ONE PLACE</p>
+          <h1>Show up for <em>you.</em></h1>
+          <p class="intro-copy">
+            A little progress adds up. Log what you did and keep your next week in view.
+          </p>
         </div>
-        <p class="section-copy">Record an exercise you completed. All fields are required unless marked optional.</p>
-        <form id="workout-form">
-          <div class="field"><label for="exercise">Exercise</label><select id="exercise" name="exercise" required><option value="" selected disabled>Choose an exercise</option></select><small>Exercises are grouped by body part.</small></div>
-          <div class="field" id="custom-exercise-field" hidden><label for="custom-exercise">Custom exercise</label><input id="custom-exercise" name="custom_exercise" type="text" maxlength="160" disabled></div>
-          <div class="field"><label for="date">Date</label><input id="date" name="date" type="date" required><small id="date-help" role="status"></small></div>
-          <div class="field-row">
-            <div class="field"><label for="sets">Sets</label><input id="sets" name="sets" type="number" min="1" step="1" placeholder="3" required></div>
-            <div class="field"><label for="reps">Reps / set</label><input id="reps" name="reps" type="number" min="1" step="1" placeholder="8" required></div>
-          </div>
-          <div class="field-row">
-            <div class="field"><label for="weight">Weight <span>kg</span></label><input id="weight" name="weight_kg" type="number" min="0" step="any" placeholder="25" required><small>Use 0 for bodyweight.</small></div>
-            <div class="field"><label for="rpe">Effort <span>1–10</span></label><input id="rpe" name="rpe" type="number" min="1" max="10" step="1" placeholder="7" required><small>1 = easy, 10 = maximum.</small></div>
-          </div>
-          <div class="field"><label for="notes">Notes <span>optional</span></label><textarea id="notes" name="notes" rows="2" maxlength="4000" placeholder="How did it feel?"></textarea></div>
-          <button type="submit" id="save-button">Save exercise <span aria-hidden="true">↗</span></button>
-          <button type="button" id="cancel-edit" class="secondary-button" hidden>Cancel editing</button>
-          <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
-        </form>
-        <p class="privacy-note"><span aria-hidden="true">◉</span> Saved to your local CSV. Nothing is sent to Claude.</p>
+        <div class="intro-note">
+          <span class="note-icon" aria-hidden="true">✦</span
+          ><span>Built for consistency,<br /><strong>not perfection.</strong></span>
+        </div>
       </section>
 
-      <div class="right-column">
-        <section class="card plan-card" aria-labelledby="plan-title">
+      <div id="app-error" class="notice error" role="alert" hidden></div>
+      <div class="layout">
+        <section class="card log-card" aria-labelledby="log-title">
           <div class="section-heading">
-            <div><p class="eyebrow">A LOOK AHEAD</p><h2 id="plan-title">Next week's plan</h2></div>
-            <span class="tag">DRAFT</span>
+            <div>
+              <p class="eyebrow">ONE EXERCISE AT A TIME</p>
+              <h2 id="log-title">Log a workout</h2>
+            </div>
+            <span class="section-number">01</span>
           </div>
-          <p class="safety-note">This draft doesn't check equipment, recovery or injuries. Review exercises and loads with a qualified trainer. For pain or injury, stop the affected activity and seek healthcare advice.</p>
-          <div id="plan" class="plan-list"><p class="empty">Loading your plan…</p></div>
+          <p class="section-copy">
+            Record an exercise you completed. All fields are required unless marked optional.
+          </p>
+          <form id="workout-form">
+            <div class="field">
+              <label for="exercise">Exercise</label
+              ><select id="exercise" name="exercise" required>
+                <option value="" selected disabled>Choose an exercise</option></select
+              ><small>Exercises are grouped by body part.</small>
+            </div>
+            <div class="field" id="custom-exercise-field" hidden>
+              <label for="custom-exercise">Custom exercise</label
+              ><input
+                id="custom-exercise"
+                name="custom_exercise"
+                type="text"
+                maxlength="160"
+                disabled
+              />
+            </div>
+            <div class="field">
+              <label for="date">Date</label
+              ><input id="date" name="date" type="date" required /><small
+                id="date-help"
+                role="status"
+              ></small>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="sets">Sets</label
+                ><input
+                  id="sets"
+                  name="sets"
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="3"
+                  required
+                />
+              </div>
+              <div class="field">
+                <label for="reps">Reps / set</label
+                ><input
+                  id="reps"
+                  name="reps"
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="8"
+                  required
+                />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="weight">Weight <span>kg</span></label
+                ><input
+                  id="weight"
+                  name="weight_kg"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="25"
+                  required
+                /><small>Use 0 for bodyweight.</small>
+              </div>
+              <div class="field">
+                <label for="rpe">Effort <span>1–10</span></label
+                ><input
+                  id="rpe"
+                  name="rpe"
+                  type="number"
+                  min="1"
+                  max="10"
+                  step="1"
+                  placeholder="7"
+                  required
+                /><small>1 = easy, 10 = maximum.</small>
+              </div>
+            </div>
+            <div class="field">
+              <label for="notes">Notes <span>optional</span></label
+              ><textarea
+                id="notes"
+                name="notes"
+                rows="2"
+                maxlength="4000"
+                placeholder="How did it feel?"
+              ></textarea>
+            </div>
+            <button type="submit" id="save-button">
+              Save exercise <span aria-hidden="true">↗</span>
+            </button>
+            <button type="button" id="cancel-edit" class="secondary-button" hidden>
+              Cancel editing
+            </button>
+            <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+          </form>
+          <p class="privacy-note">
+            <span aria-hidden="true">◉</span> Saved to your local SQLite database. Nothing is sent
+            to Claude.
+          </p>
         </section>
 
-        <section class="card history-card" aria-labelledby="history-title">
-          <div class="section-heading">
-            <div><p class="eyebrow">EVERY SESSION COUNTS</p><h2 id="history-title">Recent activity</h2></div>
-            <span class="section-number">02</span>
-          </div>
-          <div id="history" class="history-list"><p class="empty">Loading your activity…</p></div>
-          <p id="history-message" class="form-message" role="status" aria-live="polite"></p>
-        </section>
+        <div class="right-column">
+          <section class="card plan-card" aria-labelledby="plan-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">A LOOK AHEAD</p>
+                <h2 id="plan-title">Next week's plan</h2>
+              </div>
+              <span class="tag">DRAFT</span>
+            </div>
+            <p class="safety-note">
+              This draft doesn't check equipment, recovery or injuries. Review exercises and loads
+              with a qualified trainer. For pain or injury, stop the affected activity and seek
+              healthcare advice.
+            </p>
+            <div id="plan" class="plan-list"><p class="empty">Loading your plan…</p></div>
+          </section>
 
-        <section class="card history-card" aria-labelledby="past-title">
-          <div class="section-heading">
-            <div><p class="eyebrow">YOUR TRAINING HISTORY</p><h2 id="past-title">Past workouts</h2></div>
-            <span class="section-number">03</span>
-          </div>
-          <p class="section-copy past-copy">Explore each day to see your exercises, weights and reps.</p>
-          <div id="past-workouts" class="past-list"><p class="empty">Loading your workout history…</p></div>
-          <p id="past-message" class="form-message" role="status" aria-live="polite"></p>
-        </section>
+          <section class="card history-card" aria-labelledby="history-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">EVERY SESSION COUNTS</p>
+                <h2 id="history-title">Recent activity</h2>
+              </div>
+              <span class="section-number">02</span>
+            </div>
+            <div id="history" class="history-list"><p class="empty">Loading your activity…</p></div>
+            <p id="history-message" class="form-message" role="status" aria-live="polite"></p>
+          </section>
 
-        <section class="card" aria-labelledby="progress-title">
-          <div class="section-heading">
-            <div><p class="eyebrow">YOUR PROGRESS</p><h2 id="progress-title">Exercise progress</h2></div>
-            <span class="section-number">04</span>
-          </div>
-          <p class="section-copy">Compare your logged weight and reps in order. Points are evenly spaced, with one per exercise entry.</p>
-          <div class="field"><label for="progress-exercise">Exercise</label><select id="progress-exercise" disabled><option value="">No exercises logged yet</option></select></div>
-          <div id="progress-results" class="progress-results"></div>
-        </section>
+          <section class="card history-card" aria-labelledby="past-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">YOUR TRAINING HISTORY</p>
+                <h2 id="past-title">Past workouts</h2>
+              </div>
+              <span class="section-number">03</span>
+            </div>
+            <p class="section-copy past-copy">
+              Explore each day to see your exercises, weights and reps.
+            </p>
+            <div id="past-workouts" class="past-list">
+              <p class="empty">Loading your workout history…</p>
+            </div>
+            <p id="past-message" class="form-message" role="status" aria-live="polite"></p>
+          </section>
 
-        <section class="card" aria-labelledby="backup-title">
-          <div class="section-heading">
-            <div><p class="eyebrow">KEEP YOUR DATA SAFE</p><h2 id="backup-title">Backup &amp; restore</h2></div>
-            <span class="section-number">05</span>
-          </div>
-          <p class="section-copy">Download your workouts as a CSV backup. Restoring replaces all current workouts; download a fresh backup first.</p>
-          <div class="backup-actions">
-            <button type="button" id="download-backup">Download backup</button>
-            <label for="restore-file">Choose backup to restore</label>
-            <input id="restore-file" type="file" accept=".csv,text/csv" disabled>
-          </div>
-          <p id="backup-message" class="form-message" role="status" aria-live="polite"></p>
-        </section>
+          <section class="card" aria-labelledby="progress-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">YOUR PROGRESS</p>
+                <h2 id="progress-title">Exercise progress</h2>
+              </div>
+              <span class="section-number">04</span>
+            </div>
+            <p class="section-copy">
+              Compare your logged weight and reps in order. Points are evenly spaced, with one per
+              exercise entry.
+            </p>
+            <div class="field">
+              <label for="progress-exercise">Exercise</label
+              ><select id="progress-exercise" disabled>
+                <option value="">No exercises logged yet</option>
+              </select>
+            </div>
+            <div id="progress-results" class="progress-results"></div>
+          </section>
+
+          <section class="card" aria-labelledby="backup-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">KEEP YOUR DATA SAFE</p>
+                <h2 id="backup-title">Backup &amp; restore</h2>
+              </div>
+              <span class="section-number">05</span>
+            </div>
+            <p class="section-copy">
+              Download your workouts as a CSV backup. Restoring replaces all current workouts;
+              download a fresh backup first.
+            </p>
+            <div class="backup-actions">
+              <button type="button" id="download-backup">Download backup</button>
+              <label for="restore-file">Choose backup to restore</label>
+              <input id="restore-file" type="file" accept=".csv,text/csv" disabled />
+            </div>
+            <p id="backup-message" class="form-message" role="status" aria-live="polite"></p>
+          </section>
+        </div>
       </div>
-    </div>
-    <footer>Made for your own pace. <span>✦</span> Keep going.</footer>
-  </main>
-</body>
+      <footer>Made for your own pace. <span>✦</span> Keep going.</footer>
+    </main>
+  </body>
 </html>

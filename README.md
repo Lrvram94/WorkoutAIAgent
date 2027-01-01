@@ -1,188 +1,85 @@
 # Workout AI Agent
 
-> **Prototype:** The local browser interface supports workout logging, history
-> and a draft plan; it does not connect to Claude, check equipment or recovery,
-> or recommend weight progression. The sections below may describe unfinished
-> features. See [QUICKSTART.md](QUICKSTART.md) for current instructions.
+A local workout companion for logging exercises, reviewing progress, and
+viewing a draft weekly plan.
 
-A personal AI-powered workout planner that learns from your logs, adjusts intensity, and reschedules when life gets messy.
+**Current AI status:** The app does not use AI to log workouts or create
+plans. The planner uses predefined workout templates and previously logged
+weights; it does not learn from your data or automatically adjust intensity.
+You can optionally use Claude separately to format a workout for manual import.
+The app does not connect to Claude or send data to it.
 
-## 🎯 MVP Features (v1)
+## What works
 
-- **Workout Logger**: Log workouts via Google Sheet or chat
-- **Smart Planner**: Builds weekly plans based on:
-  - Your available days and equipment
-  - Recent performance history
-  - Progressive overload (auto-increase weights/reps when ready)
-- **Flexible Rescheduling**: If you miss a day, it reshuffles the week
-- **Weekly Review**: Sunday check-in explains what changed and why
+- Log workouts in a local browser interface or enter structured JSON in the
+  command line.
+- View workout history by date, and edit or delete entries.
+- See logged weights and reps over time for each exercise.
+- Download a CSV backup and restore it with confirmation.
+- View a draft weekly plan based on configured training days and split, with
+  the last logged weight for matching exercises.
 
-## 🏗️ Architecture (v1)
+Workouts are stored in a local SQLite database, not a cloud database. Existing
+CSV workouts are imported on first start; the original CSV is left untouched
+and is not kept in sync. CSV backup and restore remain available. Restoring a
+backup replaces the current workout history.
 
-```
-workout_agent/
-├── config/
-│   └── config.yaml          # Days, equipment, goals
-├── data/
-│   ├── workout_log.csv      # Your workout history
-│   └── sheets_config.json   # Google Sheets connection
-├── agent/
-│   ├── __init__.py
-│   ├── logger.py            # Log workouts (chat + sheets)
-│   ├── planner.py           # Build weekly plan
-│   ├── progress.py          # Track & auto-progress
-│   └── reviewer.py          # Sunday check-in
-├── tools/
-│   ├── get_history.py       # Fetch recent logs
-│   ├── save_workout.py      # Store new workout
-│   └── build_plan.py        # Generate week
-├── .github/
-│   └── workflows/
-│       └── weekly_review.yml # Sunday automation
-├── main.py                  # CLI entry point
-├── requirements.txt
-└── README.md
+## Getting started
+
+Install Python dependencies and create your local configuration:
+
+```powershell
+python -m pip install -r requirements.txt
+if (-not (Test-Path .\config\config.yaml)) { Copy-Item .\config\config.example.yaml .\config\config.yaml }
+python web_app.py
 ```
 
-## 🚀 Getting Started
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) on the same computer.
+See [QUICKSTART.md](QUICKSTART.md) for configuration, backup, and optional
+command-line instructions.
 
-### 1. Setup
+The interface is local and has no login. Other users of the computer may be
+able to access it while it is running; it is not ready for public deployment.
+Your configuration and default database are excluded from Git, so keep
+separate backups. Avoid using the same database simultaneously on multiple
+computers, including through a synced folder.
 
-```bash
-pip install -r requirements.txt
-cp config/config.example.yaml config/config.yaml
+## Limitations
+
+- The plan is an unvalidated draft. It does not check equipment, recovery,
+  injuries, or exercise suitability, and does not recommend weight increases.
+  Review exercises and loads with a qualified trainer. For pain or injury,
+  stop the affected activity and seek advice from a qualified healthcare
+  professional.
+- Google Sheets sync, automatic progression, rescheduling, sleep-based
+  adjustments, and scheduled weekly reviews are not ready for use.
+- Some older documents describe planned or unfinished features rather than
+  the current app.
+
+## Testing
+
+Run the focused web and planner tests:
+
+```powershell
+python -m pytest tests\test_sqlite_storage.py tests\test_web_app.py tests\test_planner.py -q
 ```
 
-### 2. Configure Your Basics
+## Lint and formatting checks
 
-Edit `config/config.yaml`:
-```yaml
-athlete:
-  name: Your Name
-  age: 25
-  
-training:
-  available_days: ["Monday", "Tuesday", "Wednesday", "Thursday"]
-  equipment: ["dumbbells", "barbell", "cable_machine"]
-  goals: ["strength", "hypertrophy"]
-  
-google_sheets:
-  sheet_id: "YOUR_SHEET_ID"  # Leave blank to use CSV instead
+These development checks need Python and Node.js 22.18+ (22.x) or 24+. Node.js
+is not needed to run the app.
+
+```powershell
+python -m pip install -r requirements-dev.txt
+npm ci --ignore-scripts
+python -m ruff check .
+python -m ruff format --check .
+npm run lint
+npm run format:check
 ```
 
-### 3. Log a Workout (Chat)
-
-```bash
-python main.py --log
-```
-
-Example:
-```
-> Bench press: 5 sets of 5 reps at 100kg, felt strong
-> Done
-```
-
-### 4. Get Next Week's Plan
-
-```bash
-python main.py --plan
-```
-
-Output:
-```
-📋 Week of Dec 25–Dec 31
-
-Monday: Push Day
-  • Bench Press: 5×5 @ 105kg (↑ from last week)
-  • Incline DB: 4×6 @ 32kg
-  ...
-
-Wednesday: Leg Day
-  ...
-```
-
-### 5. Review This Week (Sunday)
-
-```bash
-python main.py --review
-```
-
-Returns: what you did, how you recovered, what changes next week.
-
-## 🔗 Data Sources
-
-### Option A: Google Sheets (Recommended)
-- Logs survive restarts
-- Shareable for coach/trainer feedback
-- Automated weekly review via GitHub Action
-
-**Setup**:
-```bash
-python tools/setup_sheets.py
-# Follow OAuth flow, get sheet_id, add to config.yaml
-```
-
-### Option B: CSV Local
-- No auth needed
-- Editable in Excel
-- File path: `data/workout_log.csv`
-
-### Option C: Chat (Real-time)
-```bash
-python main.py --log
-# Type workouts, model saves to CSV
-```
-
-## 📅 GitHub Action Workflow
-
-Creates weekly plan every Sunday at 9am NZT:
-1. Reads your workout history
-2. Checks sleep/energy from logs
-3. Generates next week's plan
-4. Sends via email or commits to repo
-
-**Enable**: Create GitHub secret `GITHUB_TOKEN` (auto) + `OPENAI_API_KEY`
-
-## 🧪 Testing & Safety
-
-**Edge cases built in**:
-- 🚫 "Give me a crash diet" → "That's risky. Talk to a nutritionist."
-- 🏥 "I have knee pain" → "See a physio. Here's modified exercises."
-- 😴 "Only slept 4 hours" → Deload week instead of intensity up
-- 🤕 "Missed Tuesday" → Reschedule rest of week, keep balance
-
-**Test suite**:
-```bash
-pytest tests/ -v
-```
-
-## 🎓 QA Approach
-
-This project is built like a product with safety rails:
-- **Scenario testing**: Pain, fatigue, missed days, bad data
-- **Calculation verification**: LOL at no "guess the max", always compute
-- **Professional escalation**: Medical/nutrition questions redirect safely
-- **Regression detection**: Compare week-to-week consistency
-
-## 📊 Coming Next (v2+)
-
-- Meal-prep planner + grocery list (NZD budget)
-- Fridge leftovers → meal suggestions
-- Sleep/HR integration (Apple Watch, Oura)
-- Plan rescuer (auto-shuffle when life happens)
-- Form video upload (AI form check?)
-
-## 🛠️ Tech Stack
-
-- **LLM**: OpenAI API (GPT-4 for safety)
-- **Storage**: Google Sheets API + local CSV
-- **Automation**: GitHub Actions + Python
-- **QA**: pytest, scenario-based tests
-
-## 📝 License
-
-Personal use. Extend freely.
-
----
-
-**Next step**: Configure `config/config.yaml` and run `python main.py --plan` to test!
+Ruff checks Python, ESLint checks JavaScript, and Prettier checks JavaScript,
+HTML, and CSS formatting. Once pushed, GitHub Actions runs the same checks on
+pushes and pull requests. A pre-existing bare exception in the unused legacy
+LLM integration is excluded from Ruff's E722 check. To apply formatting
+locally, run `python -m ruff format .` and `npm run format`.

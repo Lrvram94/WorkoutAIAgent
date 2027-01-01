@@ -1,41 +1,32 @@
 """Command-line interface for workout logging and planning."""
 
 import argparse
+import csv
 import json
+import sqlite3
 import sys
-from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import ValidationError
 
 from agent.config import load_config
-from agent.logger import Workout, WorkoutLogger
+from agent.logger import Workout
+from agent.sqlite_logger import create_logger
+from agent.validation import ManualWorkout
 from tools.core import build_plan
 
 
-class ManualWorkout(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    date: date
-    exercise: str = Field(min_length=1, strict=True)
-    sets: int = Field(gt=0, strict=True)
-    reps: int = Field(gt=0, strict=True)
-    weight_kg: float = Field(ge=0, strict=True, allow_inf_nan=False)
-    rpe: int = Field(ge=1, le=10, strict=True)
-    notes: str = Field(strict=True)
-
-
-def get_logger() -> WorkoutLogger:
+def get_logger():
     config = load_config()
-    if config.data.source != "csv":
-        raise ValueError("Only CSV storage is currently supported; set data.source to csv.")
-    return WorkoutLogger(config.data.csv_path)
+    return create_logger(config.data)
 
 
 def cmd_log(args):
     logger = get_logger()
     print("Paste one single-line JSON workout, or type done.")
-    print('Required: date, exercise, sets, reps, weight_kg, rpe, notes.')
-    print("Review Claude's output before saving. For pain or injury, consult a healthcare professional.")
+    print("Required: date, exercise, sets, reps, weight_kg, rpe, notes.")
+    print(
+        "Review Claude's output before saving. For pain or injury, consult a healthcare professional."
+    )
     while True:
         entry = input("> ").strip()
         if entry.lower() == "done":
@@ -71,21 +62,24 @@ def cmd_log(args):
 
 def cmd_plan(args):
     config = load_config()
-    if config.data.source != "csv":
-        raise ValueError("Only CSV storage is currently supported; set data.source to csv.")
     print(build_plan(config.model_dump()))
 
 
 def cmd_history(args):
     logger = get_logger()
-    workouts = (logger.get_exercise_history(args.exercise, limit=args.limit)
-                if args.exercise else logger.get_history(days=args.limit))
+    workouts = (
+        logger.get_exercise_history(args.exercise, limit=args.limit)
+        if args.exercise
+        else logger.get_history(days=args.limit)
+    )
     if not workouts:
         print("No workouts found.")
         return
     for workout in workouts:
-        print(f"{workout.date} | {workout.exercise}: {workout.sets}x{workout.reps} "
-              f"@ {workout.weight_kg}kg | RPE {workout.rpe}")
+        print(
+            f"{workout.date} | {workout.exercise}: {workout.sets}x{workout.reps} "
+            f"@ {workout.weight_kg}kg | RPE {workout.rpe}"
+        )
         if workout.notes:
             print(f"  Notes: {workout.notes}")
 
@@ -97,8 +91,10 @@ def cmd_progress(args):
         print(f"No history for {args.exercise}.")
         return
     for workout in workouts:
-        print(f"{workout.date} | {workout.sets}x{workout.reps} "
-              f"@ {workout.weight_kg}kg | RPE {workout.rpe}")
+        print(
+            f"{workout.date} | {workout.sets}x{workout.reps} "
+            f"@ {workout.weight_kg}kg | RPE {workout.rpe}"
+        )
     print("Automatic progression is disabled. Review changes with a qualified trainer.")
 
 
@@ -114,8 +110,10 @@ def main():
     progress.add_argument("exercise")
     args = parser.parse_args()
     try:
-        {"log": cmd_log, "plan": cmd_plan, "history": cmd_history, "progress": cmd_progress}[args.command](args)
-    except (FileNotFoundError, ValidationError, ValueError, RuntimeError) as error:
+        {"log": cmd_log, "plan": cmd_plan, "history": cmd_history, "progress": cmd_progress}[
+            args.command
+        ](args)
+    except (OSError, sqlite3.Error, csv.Error, ValidationError, ValueError, RuntimeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     return 0

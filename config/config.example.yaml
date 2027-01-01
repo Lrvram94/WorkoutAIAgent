@@ -41,16 +41,18 @@ training:
 
 # Data storage
 data:
-  # Use "sheets" for Google Sheets, "csv" for local CSV
-  source: "csv"
+  # SQLite is local; an existing CSV is imported on first start.
+  source: "sqlite"
   
   # Google Sheets connection (if using sheets)
   google_sheets:
     sheet_id: ""  # Leave empty to skip
     credentials_path: "data/credentials.json"
   
-  # CSV local file
+  # Existing CSV to import once and leave untouched
   csv_path: "data/workout_log.csv"
+  # Optional: set sqlite_path to use a different database location.
+  # By default it is the CSV path with a .sqlite3 extension.
 
 # LLM Configuration
 llm:

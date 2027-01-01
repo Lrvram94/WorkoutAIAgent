@@ -44,8 +44,11 @@ dateInput.addEventListener("click", (event) => {
 
 function localDate() {
   const now = new Date();
-  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0")].join("-");
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
 }
 
 function element(tag, className, text) {
@@ -67,8 +70,8 @@ function renderPlan(days) {
     for (const exercise of day.exercises) {
       const item = element("li");
       item.append(element("strong", "", exercise.name));
-      const weight = exercise.weight_kg === null
-        ? "no logged weight" : `last logged ${exercise.weight_kg} kg`;
+      const weight =
+        exercise.weight_kg === null ? "no logged weight" : `last logged ${exercise.weight_kg} kg`;
       item.append(element("span", "", `${exercise.sets} × ${exercise.reps} · ${weight}`));
       list.append(item);
     }
@@ -81,15 +84,23 @@ function renderHistory(workouts) {
   const container = document.querySelector("#history");
   container.replaceChildren();
   if (workouts.length === 0) {
-    container.append(element("p", "empty", "Nothing logged yet. Your first exercise will show up here."));
+    container.append(
+      element("p", "empty", "Nothing logged yet. Your first exercise will show up here."),
+    );
     return;
   }
   for (const workout of workouts) {
     const article = element("article", "history-entry");
     const heading = element("div", "history-top");
     heading.append(element("span", "", workout.exercise), element("time", "", workout.date));
-    article.append(heading, element("p", "history-meta",
-      `${workout.sets} × ${workout.reps} · ${workout.weight_kg} kg · effort ${workout.rpe}/10`));
+    article.append(
+      heading,
+      element(
+        "p",
+        "history-meta",
+        `${workout.sets} × ${workout.reps} · ${workout.weight_kg} kg · effort ${workout.rpe}/10`,
+      ),
+    );
     if (workout.notes) article.append(element("p", "history-notes", workout.notes));
     article.append(historyActions(workout));
     container.append(article);
@@ -114,7 +125,7 @@ function renderPastWorkouts(days) {
   const container = document.querySelector("#past-workouts");
   const hadDays = container.querySelector("details") !== null;
   const expanded = new Set(
-    [...container.querySelectorAll("details[open]")].map((day) => day.dataset.date)
+    [...container.querySelectorAll("details[open]")].map((day) => day.dataset.date),
   );
   container.replaceChildren();
   if (days.length === 0) {
@@ -132,8 +143,13 @@ function renderPastWorkouts(days) {
     for (const workout of day.workouts) {
       const article = element("article", "history-entry");
       article.append(element("div", "history-top", workout.exercise));
-      article.append(element("p", "history-meta",
-        `${workout.sets} × ${workout.reps} · ${workout.weight_kg} kg · effort ${workout.rpe}/10`));
+      article.append(
+        element(
+          "p",
+          "history-meta",
+          `${workout.sets} × ${workout.reps} · ${workout.weight_kg} kg · effort ${workout.rpe}/10`,
+        ),
+      );
       if (workout.notes) article.append(element("p", "history-notes", workout.notes));
       article.append(historyActions(workout));
       entries.append(article);
@@ -154,9 +170,9 @@ function chart(entries, field, title, unit) {
   const min = values.reduce((a, b) => Math.min(a, b));
   const max = values.reduce((a, b) => Math.max(a, b));
   const points = entries.map((entry, index) => {
-    const x = entries.length === 1 ? 250 : 44 + (index * 420 / (entries.length - 1));
-    const y = min === max ? 65 : 110 - ((entry[field] - min) * 90 / (max - min));
-    return {x, y, entry};
+    const x = entries.length === 1 ? 250 : 44 + (index * 420) / (entries.length - 1);
+    const y = min === max ? 65 : 110 - ((entry[field] - min) * 90) / (max - min);
+    return { x, y, entry };
   });
   const line = document.createElementNS(svg.namespaceURI, "polyline");
   line.setAttribute("points", points.map((point) => `${point.x},${point.y}`).join(" "));
@@ -172,7 +188,8 @@ function chart(entries, field, title, unit) {
     svg.append(dot);
   }
   for (const [x, y, label, anchor] of [
-    [40, 15, `${max}${unit}`, "end"], [40, 115, `${min}${unit}`, "end"],
+    [40, 15, `${max}${unit}`, "end"],
+    [40, 115, `${min}${unit}`, "end"],
     [44, 135, entries[0].date.slice(0, 10), "start"],
     [464, 135, entries[entries.length - 1].date.slice(0, 10), "end"],
   ]) {
@@ -191,24 +208,34 @@ function renderProgress() {
   const container = document.querySelector("#progress-results");
   container.replaceChildren();
   const selected = progressSelect.value;
-  const entries = progressWorkouts.filter((entry) => entry.exercise.trim().toLowerCase() === selected);
+  const entries = progressWorkouts.filter(
+    (entry) => entry.exercise.trim().toLowerCase() === selected,
+  );
   entries.sort((a, b) => a.date.localeCompare(b.date) || a.index - b.index);
   if (!entries.length) {
     container.append(element("p", "empty", "Log an exercise to see your progress."));
     return;
   }
-  container.append(chart(entries, "weight_kg", "Weight", " kg"),
-    chart(entries, "reps", "Reps per set", ""));
+  container.append(
+    chart(entries, "weight_kg", "Weight", " kg"),
+    chart(entries, "reps", "Reps per set", ""),
+  );
   const wrap = element("div", "progress-table-wrap");
   const table = element("table", "progress-table");
   const head = element("thead");
   const heading = element("tr");
-  for (const name of ["Date", "Weight", "Reps / set", "Sets"]) heading.append(element("th", "", name));
+  for (const name of ["Date", "Weight", "Reps / set", "Sets"])
+    heading.append(element("th", "", name));
   head.append(heading);
   const body = element("tbody");
   for (const entry of [...entries].reverse()) {
     const row = element("tr");
-    for (const value of [entry.date.slice(0, 10), `${entry.weight_kg} kg`, entry.reps, entry.sets]) {
+    for (const value of [
+      entry.date.slice(0, 10),
+      `${entry.weight_kg} kg`,
+      entry.reps,
+      entry.sets,
+    ]) {
       row.append(element("td", "", String(value)));
     }
     body.append(row);
@@ -226,11 +253,13 @@ function updateProgress(days) {
     if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
   }
   const selected = progressSelect.value;
-  const options = [...names.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([key, name]) => {
-    const option = element("option", "", name);
-    option.value = key;
-    return option;
-  });
+  const options = [...names.entries()]
+    .sort((a, b) => a[1].localeCompare(b[1]))
+    .map(([key, name]) => {
+      const option = element("option", "", name);
+      option.value = key;
+      return option;
+    });
   if (!options.length) {
     const empty = element("option", "", "No exercises logged yet");
     empty.value = "";
@@ -257,16 +286,18 @@ function resetForm() {
 
 function startEdit(workout) {
   if (editing && !window.confirm("Discard your current unsaved changes?")) return;
-  editing = {index: workout.index, revision};
+  editing = { index: workout.index, revision };
   const selected = [...exerciseSelect.options].find(
-    (option) => option.value.startsWith("exercise:") &&
-      option.value.slice(9).toLowerCase() === workout.exercise.trim().toLowerCase()
+    (option) =>
+      option.value.startsWith("exercise:") &&
+      option.value.slice(9).toLowerCase() === workout.exercise.trim().toLowerCase(),
   );
   exerciseSelect.value = selected ? selected.value : "custom";
   customExercise.value = selected ? "" : workout.exercise;
   updateCustomExercise();
   for (const name of ["date", "sets", "reps", "weight_kg", "rpe", "notes"]) {
-    form.elements.namedItem(name).value = name === "date" ? workout.date.slice(0, 10) : workout[name];
+    form.elements.namedItem(name).value =
+      name === "date" ? workout.date.slice(0, 10) : workout[name];
   }
   document.querySelector("#log-title").textContent = "Edit workout";
   saveButton.textContent = "Save changes";
@@ -284,7 +315,7 @@ cancelEdit.addEventListener("click", () => {
 async function sendWorkout(path, payload) {
   const response = await fetch(path, {
     method: "POST",
-    headers: {"Content-Type": "application/json", "X-Workout-Token": token},
+    headers: { "Content-Type": "application/json", "X-Workout-Token": token },
     body: JSON.stringify(payload),
   });
   const data = await response.json();
@@ -303,10 +334,11 @@ async function deleteWorkout(workout) {
     showHistoryMessage("Finish or cancel editing before deleting an entry.", true);
     return;
   }
-  if (!window.confirm(`Delete ${workout.exercise} from ${workout.date}? This cannot be undone.`)) return;
+  if (!window.confirm(`Delete ${workout.exercise} from ${workout.date}? This cannot be undone.`))
+    return;
   showHistoryMessage("Deleting…");
   try {
-    await sendWorkout("/api/workouts/delete", {index: workout.index, revision});
+    await sendWorkout("/api/workouts/delete", { index: workout.index, revision });
   } catch (error) {
     showHistoryMessage(`Could not delete: ${error.message}`, true);
     return;
@@ -315,12 +347,15 @@ async function deleteWorkout(workout) {
   try {
     await loadState();
   } catch (error) {
-    showHistoryMessage(`Exercise deleted, but the display could not refresh: ${error.message}`, true);
+    showHistoryMessage(
+      `Exercise deleted, but the display could not refresh: ${error.message}`,
+      true,
+    );
   }
 }
 
 async function loadState() {
-  const response = await fetch("/api/state", {cache: "no-store"});
+  const response = await fetch("/api/state", { cache: "no-store" });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Could not load workout data.");
   token = data.token;
@@ -356,7 +391,7 @@ document.querySelector("#download-backup").addEventListener("click", async () =>
   backupMessage.classList.remove("error-text");
   backupMessage.textContent = "Preparing backup…";
   try {
-    const response = await fetch("/api/backup", {cache: "no-store"});
+    const response = await fetch("/api/backup", { cache: "no-store" });
     if (!response.ok) {
       const data = await response.json();
       throw new Error(data.error || "Could not download backup.");
@@ -383,7 +418,11 @@ restoreFile.addEventListener("change", async () => {
     restoreFile.value = "";
     return;
   }
-  if (!window.confirm("Restore this backup? It will replace ALL current workouts. Download a backup first if you want to keep them.")) {
+  if (
+    !window.confirm(
+      "Restore this backup? It will replace ALL current workouts. Download a backup first if you want to keep them.",
+    )
+  ) {
     restoreFile.value = "";
     return;
   }
@@ -392,7 +431,7 @@ restoreFile.addEventListener("change", async () => {
   backupMessage.textContent = "Restoring…";
   backupMessage.classList.remove("error-text");
   try {
-    await sendWorkout("/api/backup/restore", {revision: restoreRevision, csv: await file.text()});
+    await sendWorkout("/api/backup/restore", { revision: restoreRevision, csv: await file.text() });
     backupMessage.textContent = "Backup restored.";
     try {
       await loadState();
@@ -415,9 +454,10 @@ form.addEventListener("submit", async (event) => {
   const values = new FormData(form);
   const workout = {
     date: values.get("date"),
-    exercise: values.get("exercise") === "custom"
-      ? values.get("custom_exercise").trim()
-      : values.get("exercise").slice(9).trim(),
+    exercise:
+      values.get("exercise") === "custom"
+        ? values.get("custom_exercise").trim()
+        : values.get("exercise").slice(9).trim(),
     sets: Number(values.get("sets")),
     reps: Number(values.get("reps")),
     weight_kg: Number(values.get("weight_kg")),
@@ -434,10 +474,14 @@ form.addEventListener("submit", async (event) => {
   formMessage.classList.remove("error-text");
   try {
     const wasEditing = editing !== null;
-    await sendWorkout(wasEditing ? "/api/workouts/update" : "/api/workouts",
-      wasEditing ? {...editing, workout} : workout);
+    await sendWorkout(
+      wasEditing ? "/api/workouts/update" : "/api/workouts",
+      wasEditing ? { ...editing, workout } : workout,
+    );
     resetForm();
-    formMessage.textContent = wasEditing ? "Changes saved." : "Saved! Your exercise is in recent activity.";
+    formMessage.textContent = wasEditing
+      ? "Changes saved."
+      : "Saved! Your exercise is in recent activity.";
     try {
       await loadState();
     } catch (error) {
@@ -454,7 +498,11 @@ form.addEventListener("submit", async (event) => {
 
 dateInput.value = localDate();
 saveButton.disabled = true;
-loadState().then(() => { saveButton.disabled = false; }).catch((error) => {
-  appError.textContent = `Could not load the app: ${error.message}. Check the terminal and refresh.`;
-  appError.hidden = false;
-});
+loadState()
+  .then(() => {
+    saveButton.disabled = false;
+  })
+  .catch((error) => {
+    appError.textContent = `Could not load the app: ${error.message}. Check the terminal and refresh.`;
+    appError.hidden = false;
+  });

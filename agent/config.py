@@ -21,9 +21,10 @@ class TrainingConfig(BaseModel):
 
 
 class DataConfig(BaseModel):
-    source: str = "csv"  # csv or sheets
+    source: str = "sqlite"
     google_sheets: Optional[Dict[str, Any]] = None
     csv_path: str = "data/workout_log.csv"
+    sqlite_path: Optional[str] = None
 
 
 class LLMConfig(BaseModel):
@@ -64,8 +65,8 @@ def load_config(config_path: str = "config/config.yaml") -> Config:
             f"Config file not found: {config_path}\n"
             "Copy config/config.example.yaml to config/config.yaml and fill in your details."
         )
-    
+
     with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f)
-    
+
     return Config(**data)

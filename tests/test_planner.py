@@ -5,6 +5,7 @@ from datetime import datetime
 from agent.logger import WorkoutLogger, Workout
 from agent.planner import WorkoutPlanner
 from agent.config import load_config
+from agent.sqlite_logger import create_logger
 from main import ManualWorkout, cmd_log, cmd_plan
 from pydantic import ValidationError
 import json
@@ -25,7 +26,7 @@ def config():
             "split": "PPL",
             "available_days": ["Monday", "Wednesday", "Friday"],
             "equipment": ["dumbbells", "barbell"],
-            "goals": ["hypertrophy"]
+            "goals": ["hypertrophy"],
         }
     }
 
@@ -44,12 +45,12 @@ def test_log_and_retrieve(logger):
         reps=8,
         weight_kg=100.0,
         rpe=8,
-        notes="Good form"
+        notes="Good form",
     )
-    
+
     # Log workout
     assert logger.log_workout(workout) is True
-    
+
     # Retrieve
     history = logger.get_history()
     assert len(history) == 1
@@ -62,15 +63,15 @@ def test_exercise_filtering(logger):
     # Log multiple exercises
     for i, exercise in enumerate(["Bench Press", "Squats", "Bench Press"]):
         workout = Workout(
-            date=f"2026-12-{20+i:02d}",
+            date=f"2026-12-{20 + i:02d}",
             exercise=exercise,
             sets=4,
             reps=8,
-            weight_kg=100.0 + i*10,
-            rpe=7
+            weight_kg=100.0 + i * 10,
+            rpe=7,
         )
         logger.log_workout(workout)
-    
+
     # Filter by exercise
     bench_history = logger.get_exercise_history("Bench Press")
     assert len(bench_history) == 2
@@ -81,10 +82,10 @@ def test_latest_weight(logger):
     """Test getting latest weight for exercise."""
     workout1 = Workout("2026-12-20", "Bench Press", 4, 8, 100.0)
     workout2 = Workout("2026-12-25", "Bench Press", 4, 8, 105.0)
-    
+
     logger.log_workout(workout1)
     logger.log_workout(workout2)
-    
+
     latest = logger.get_latest_weight("Bench Press")
     assert latest == 105.0
 
@@ -100,15 +101,15 @@ def test_progression_detection(logger):
     # Log series with high RPE
     for i in range(3):
         workout = Workout(
-            date=f"2026-12-{20+i:02d}",
+            date=f"2026-12-{20 + i:02d}",
             exercise="Squats",
             sets=5,
             reps=5,
             weight_kg=150.0,
-            rpe=8  # High RPE
+            rpe=8,  # High RPE
         )
         logger.log_workout(workout)
-    
+
     # Should be ready to progress
     assert logger.should_progress("Squats") is True
 
@@ -121,19 +122,19 @@ def test_no_progression_low_rpe(logger):
         sets=5,
         reps=5,
         weight_kg=150.0,
-        rpe=5  # Low RPE
+        rpe=5,  # Low RPE
     )
     logger.log_workout(workout)
-    
+
     assert logger.should_progress("Squats") is False
 
 
 def test_planner_generates_week(logger, config):
     """Test planner generates weekly schedule."""
     planner = WorkoutPlanner(logger, config)
-    
+
     days = planner.build_week()
-    
+
     assert len(days) == 3  # 3 available days
     assert days[0].focus in ["Push", "Pull", "Legs"]
     assert len(days[0].exercises) > 0
@@ -144,18 +145,18 @@ def test_progression_in_plan(logger, config):
     # Log with high RPE
     for i in range(3):
         workout = Workout(
-            date=f"2026-12-{20+i:02d}",
+            date=f"2026-12-{20 + i:02d}",
             exercise="Bench Press",
             sets=4,
             reps=8,
             weight_kg=100.0,
-            rpe=8
+            rpe=8,
         )
         logger.log_workout(workout)
-    
+
     planner = WorkoutPlanner(logger, config)
     days = planner.build_week()
-    
+
     # Find Bench Press in plan
     plan_text = planner.format_plan(days)
     assert "↑ Progressed" in plan_text or "Bench Press" in plan_text
@@ -165,9 +166,9 @@ def test_plan_formatting(logger, config):
     """Test plan is formatted correctly."""
     planner = WorkoutPlanner(logger, config)
     days = planner.build_week()
-    
+
     plan_text = planner.format_plan(days)
-    
+
     assert "📋 Week of" in plan_text
     assert "Day" in plan_text
     assert "×" in plan_text  # Sets×Reps notation
@@ -195,37 +196,59 @@ def test_plan_does_not_invent_weight_or_increase_it(logger, config):
     assert days[0].exercises[1].weight_kg is None
 
 
-def test_cli_plan_loads_config_and_uses_csv_path(tmp_path, monkeypatch, capsys):
+def test_cli_plan_loads_config_and_uses_sqlite_path(tmp_path, monkeypatch, capsys):
     config = load_config("config/config.example.yaml")
     config.data.csv_path = str(tmp_path / "custom.csv")
     monkeypatch.setattr("main.load_config", lambda: config)
     cmd_plan(None)
     assert "Draft only" in capsys.readouterr().out
-    assert (tmp_path / "custom.csv").exists()
+    assert (tmp_path / "custom.sqlite3").exists()
+    assert not (tmp_path / "custom.csv").exists()
 
 
 def test_manual_log_confirms_and_saves_validated_entry(tmp_path, monkeypatch):
     config = load_config("config/config.example.yaml")
     config.data.csv_path = str(tmp_path / "custom.csv")
     monkeypatch.setattr("main.load_config", lambda: config)
-    entry = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
-             "reps": 8, "weight_kg": 25, "rpe": 7, "notes": "steady"}
+    entry = {
+        "date": "2026-12-25",
+        "exercise": "Bench Press",
+        "sets": 3,
+        "reps": 8,
+        "weight_kg": 25,
+        "rpe": 7,
+        "notes": "steady",
+    }
     replies = iter([json.dumps(entry), "n", json.dumps(entry), "y", "done"])
     monkeypatch.setattr("builtins.input", lambda _: next(replies))
     cmd_log(None)
-    history = WorkoutLogger(config.data.csv_path).get_history()
+    history = create_logger(config.data).get_history()
     assert len(history) == 1
     assert history[0].date == "2026-12-25"
     assert history[0].weight_kg == 25
 
 
-@pytest.mark.parametrize("changes", [
-    {"sets": 0}, {"weight_kg": -1}, {"rpe": 11},
-    {"date": "not-a-date"}, {"exercise": 123}, {"reps": "8"},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"sets": 0},
+        {"weight_kg": -1},
+        {"rpe": 11},
+        {"date": "not-a-date"},
+        {"exercise": 123},
+        {"reps": "8"},
+    ],
+)
 def test_manual_log_rejects_bad_data(changes):
-    entry = {"date": "2026-12-25", "exercise": "Bench Press", "sets": 3,
-             "reps": 8, "weight_kg": 25, "rpe": 7, "notes": ""}
+    entry = {
+        "date": "2026-12-25",
+        "exercise": "Bench Press",
+        "sets": 3,
+        "reps": 8,
+        "weight_kg": 25,
+        "rpe": 7,
+        "notes": "",
+    }
     entry.update(changes)
     with pytest.raises(ValidationError):
         ManualWorkout.model_validate(entry)
